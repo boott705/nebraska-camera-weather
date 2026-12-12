@@ -1,0 +1,2066 @@
+<!doctype html>
+<html lang="en" data-page="map">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map and cameras · Nebraska Camera Weather</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --ground: #f2f5f1;
+  --surface: #ffffff;
+  --surface-sunken: #e8ede7;
+  --ink: #16211b;
+  --muted: #56645b;
+  --faint: #8a968e;
+  --line: #d8e0da;
+  --accent: #1d6a45;          /* highway guide-sign green */
+  --accent-soft: #dcebe2;
+  --on-accent: #ffffff;
+  --series: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-muted: #b9c3bc;
+  --road-interstate: #7e8b83;
+  --road-us: #b3bdb6;
+  --county-line: #bcc6bf;
+  --good: #2f8a57;
+  --warning: #b7791f;      /* amber LED message-sign text */
+  --critical: #c2413b;
+  --shadow: 0 1px 2px rgba(22, 33, 27, .06), 0 4px 16px rgba(22, 33, 27, .05);
+  --display: "Overpass", "Highway Gothic", "Arial Narrow", system-ui, sans-serif;
+  --mono: "Overpass Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ground: #0f1512; --surface: #171f1a; --surface-sunken: #111814; --ink: #e9efeb; --muted: #a2afa7;
+    --faint: #6f7c74; --line: #28332c; --accent: #3fa874; --accent-soft: #1d3326; --on-accent: #07120c;
+    --series: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-muted: #3d4943; --road-interstate: #7c8a81; --road-us: #45514a; --county-line: #2e3a33;
+    --good: #45b075; --warning: #d49a3a; --critical: #e0635d; --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #0f1512; --surface: #171f1a; --surface-sunken: #111814; --ink: #e9efeb; --muted: #a2afa7;
+  --faint: #6f7c74; --line: #28332c; --accent: #3fa874; --accent-soft: #1d3326; --on-accent: #07120c;
+  --series: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-muted: #3d4943; --road-interstate: #7c8a81; --road-us: #45514a; --county-line: #2e3a33;
+  --good: #45b075; --warning: #d49a3a; --critical: #e0635d; --shadow: none;
+}
+* { box-sizing: border-box; }
+body { background: var(--ground); color: var(--ink); font: 15px/1.5 var(--display); margin: 0; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--series); outline-offset: 2px; }
+.number, .mono, td.number { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: 20px; }
+
+/* top bar */
+.top-bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--accent); color: var(--on-accent); }
+.top-bar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding-block: 10px; }
+.brand { font-weight: 800; font-size: 18px; letter-spacing: .01em; display: flex; align-items: center; gap: 10px; }
+.brand-mark { width: 26px; height: 26px; border: 2px solid currentColor; border-radius: 5px; display: grid; place-items: center; font-size: 12px; }
+.top-nav { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-left: auto; }
+.top-nav a { color: var(--on-accent); text-decoration: none; font-weight: 600; font-size: 14px; opacity: .88; }
+.top-nav a:hover { opacity: 1; text-decoration: underline; }
+.top-nav a[aria-current="page"] { opacity: 1; box-shadow: inset 0 -2px 0 currentColor; }
+a.brand { color: inherit; text-decoration: none; }
+.top-bar .labeler:empty { display: none; }
+
+/* status strip */
+.status-strip { background: var(--surface); border-bottom: 1px solid var(--line); }
+.status-strip .wrap { padding-block: 8px; }
+.updated { font-size: 13px; color: var(--muted); }
+.updated.is-stale { color: var(--ink); font-weight: 600; }
+.updated.is-stale::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--warning); margin-right: 8px; vertical-align: 1px; }
+
+main { display: grid; gap: 44px; padding-block: 28px 64px; }
+section { scroll-margin-top: 80px; display: grid; gap: 16px; }
+h2 { font-size: 24px; font-weight: 800; margin: 0; text-wrap: balance; }
+h3 { font-size: 15px; font-weight: 700; margin: 0; }
+.section-lede { color: var(--muted); margin: -8px 0 0; max-width: 72ch; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; box-shadow: var(--shadow); min-width: 0; }
+.panel-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
+.panel-note { font-size: 13px; color: var(--muted); }
+
+/* figures */
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.figure { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.figure-value { font-family: var(--mono); font-size: 26px; font-weight: 600; line-height: 1.2; }
+.figure-label { font-size: 13px; color: var(--muted); }
+
+/* charts */
+.chart { width: 100%; height: auto; display: block; overflow: visible; }
+.chart text { fill: var(--muted); font: 11px var(--mono); }
+.chart .axis-line { stroke: var(--line); }
+.chart .grid-line { stroke: var(--line); stroke-dasharray: 2 3; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); margin-top: 6px; }
+.legend-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.tooltip { position: fixed; z-index: 50; pointer-events: none; background: var(--ink); color: var(--ground); font: 12px/1.4 var(--mono); padding: 6px 8px; border-radius: 6px; max-width: 280px; }
+.empty { color: var(--faint); font-size: 14px; padding: 18px 0; }
+
+/* map + detail */
+.map-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .map-layout { grid-template-columns: 1fr; } }
+.map svg { width: 100%; height: auto; display: block; }
+.map-frame { position: relative; }
+.map svg { touch-action: pan-y; user-select: none; }
+.map svg.is-zoomed { cursor: grab; touch-action: none; }
+.map svg.is-dragging { cursor: grabbing; }
+.map .state-shape { vector-effect: non-scaling-stroke; }
+.map-zoom { position: absolute; top: 8px; right: 8px; display: grid; gap: 4px; }
+.map-zoom-button { width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--faint); background: var(--surface); color: var(--ink);
+  font: 600 18px/1 inherit; cursor: pointer; box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.map-zoom-button:hover:not(:disabled), .map-zoom-button:focus-visible { background: var(--surface-sunken); }
+.map-zoom-button:disabled { opacity: .4; cursor: default; }
+.map-zoom-button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.map svg.is-selecting { cursor: crosshair; touch-action: none; }
+.map-area-tools { position: absolute; left: 8px; bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: calc(100% - 60px); }
+.map-area-button, .map-area-clear { font: inherit; font-size: 13px; font-weight: 700; height: 32px; padding: 0 12px; border-radius: 6px;
+  border: 1px solid var(--faint); background: var(--surface); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.map-area-button:hover, .map-area-clear:hover { background: var(--surface-sunken); }
+.map-area-button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.map-area-clear { border-color: var(--accent); }
+.map-area-hint { font-size: 13px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+@media (max-width: 640px) { .map-area-tools { position: static; margin-top: 8px; max-width: none; } }   /* phones: below the map, not over it */
+.map .map-area-shown { fill: var(--accent-soft); fill-opacity: .35; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.map .map-area-box { fill: var(--accent-soft); fill-opacity: .5; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.map .camera-site.is-outside-area { opacity: .25; }
+.map .state-shape { fill: var(--surface-sunken); stroke: var(--faint); stroke-width: 1.2; }
+.map .road { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.map .county-lines { fill: none; stroke: var(--county-line); stroke-width: 0.8; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.map .road.is-us { stroke: var(--road-us); stroke-width: 1.3; }
+.map .road.is-interstate { stroke: var(--road-interstate); stroke-width: 2.6; }
+.map .camera-dot { cursor: pointer; fill: var(--series); stroke: var(--surface); stroke-width: 1; }
+.map .camera-dot.is-silent { fill: var(--warning); }
+.map .camera-dot.is-hollow { fill: var(--surface); stroke: var(--series); stroke-width: 2; }
+.map .camera-dot.is-hollow.is-silent { stroke: var(--warning); }
+.map .camera-dot:hover, .map .camera-dot.is-selected { stroke: var(--ink); stroke-width: 2; }
+.map .camera-site { cursor: pointer; }
+.map .camera-site:hover .camera-dot, .map .camera-site:focus-visible .camera-dot { stroke: var(--ink); stroke-width: 2; }
+.map .site-count { font: 700 7.5px var(--mono); fill: var(--surface); pointer-events: none; }
+.map .camera-dot.is-hollow + .site-count { fill: var(--series); }
+.map .camera-dot.is-hollow.is-silent + .site-count { fill: var(--warning); }
+.map svg { cursor: default; }
+.map-chooser { position: absolute; z-index: 5; display: grid; min-width: 220px; max-width: 300px; padding: 4px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / .18);
+  max-height: 320px; overflow-y: auto; }
+.map-chooser button { font: inherit; display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 6px;
+  background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.map-chooser button:hover, .map-chooser button:focus-visible { background: var(--surface-sunken); outline: none; }
+.map-chooser-item > span:last-child { display: grid; font-size: 13px; line-height: 1.3; }
+.map-chooser-kind { font-size: 11px; color: var(--muted); }
+.map-chooser-icon { flex: none; width: 12px; height: 12px; }
+.map-chooser-item.is-camera .map-chooser-icon { border-radius: 50%; background: var(--series); }
+.map-chooser-item.is-airport .map-chooser-icon { width: 9px; height: 9px; margin: 0 1.5px; border: 1.5px solid var(--ink); transform: rotate(45deg); }
+.map-chooser-item.is-road-weather .map-chooser-icon { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 10px solid var(--series-3); }
+.map-chooser-item.is-sign .map-chooser-icon { height: 9px; border-radius: 2px; background: #1c211e; border: 1.5px solid var(--warning); }
+.map-chooser-zoom { margin-top: 2px; border-top: 1px solid var(--line) !important; border-radius: 0 0 6px 6px !important; font-size: 13px; font-weight: 600; color: var(--accent) !important; }
+.detail-views { margin: 6px 0 2px; }
+.detail-views .chip { font-size: 12px; padding: 4px 10px; }
+.detail-views .chip.is-silent:not([aria-pressed="true"]) { color: var(--warning); }
+.map .station-mark { fill: var(--surface); stroke: var(--ink); stroke-width: 1.4; opacity: .8; }
+.legend-diamond { display: inline-block; width: 9px; height: 9px; border: 1.5px solid var(--ink); transform: rotate(45deg); margin-right: 8px; vertical-align: 0; }
+.map .road-weather-mark { fill: var(--series-3); stroke: var(--ink); stroke-width: 1; }
+.map .road-weather-mark.is-quiet { fill: var(--surface); stroke: var(--series-3); stroke-width: 1.8; }
+.legend-triangle { display: inline-block; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 10px solid var(--series-3); margin-right: 6px; vertical-align: -1px; }
+.map .sign-mark { cursor: pointer; }
+.map .sign-mark rect { fill: var(--surface); stroke: var(--faint); stroke-width: 1.4; }
+.map .sign-mark.is-lit rect { fill: #1c211e; stroke: var(--warning); stroke-width: 1.2; }
+.map .sign-mark .sign-text { stroke: var(--warning); stroke-width: 1.3; stroke-linecap: round; }
+.map .sign-mark:hover rect, .map .sign-mark.is-selected rect { stroke: var(--ink); stroke-width: 2; }
+.legend-sign { display: inline-block; width: 13px; height: 9px; border: 1.5px solid var(--faint); border-radius: 2px; background: var(--surface); margin-right: 6px; vertical-align: -1px; }
+.legend-sign.is-lit { background: #1c211e; border-color: var(--warning); }
+.sign-board { background: #1c211e; color: #ffb547; font: 700 15px/1.35 var(--mono, ui-monospace, monospace); letter-spacing: .06em; text-transform: uppercase; text-align: center; padding: 14px 10px; border-radius: 6px; border: 3px solid #3a423d; }
+.sign-board.is-blank { color: #59625c; font-weight: 600; text-transform: none; letter-spacing: 0; }
+.sign-picture { display: block; max-width: 100%; margin: 0 auto; border-radius: 6px; background: #1c211e; }
+.sign-history { list-style: none; padding: 0; margin: 4px 0 10px; font-size: 13px; }
+.sign-history li { display: grid; grid-template-columns: max-content 1fr; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.map-legend { display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: 13px; color: var(--muted); }
+.map-legend [data-legend] { cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+.map-legend [data-legend]:hover, .map-legend [data-legend]:focus-visible, .map-legend [data-legend].is-pinned { background: var(--surface-sunken); color: var(--ink); outline: none; }
+.map-legend [data-legend].is-pinned { box-shadow: inset 0 0 0 1px var(--ink); }
+.map [data-categories] { transition: opacity .15s; }
+.map svg.is-highlighting [data-categories] { opacity: .08; pointer-events: none; }
+.map svg.is-highlighting [data-categories].is-highlighted { opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .map [data-categories] { transition: none; } }
+.update-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 16px; background: var(--ink); color: var(--ground); font-size: 14px; }
+.update-bar-button { font: inherit; font-weight: 700; padding: 4px 12px; border-radius: 6px; border: 0; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+.legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.detail { position: sticky; top: 130px; }
+.detail-image { aspect-ratio: 16 / 9; width: 100%; border-radius: 6px; background-color: var(--surface-sunken); background-repeat: no-repeat; }
+.detail-title { font-size: 19px; font-weight: 800; margin: 12px 0 2px; }
+.detail-meta { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 2px 14px; }
+dl.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 12px 0 0; font-size: 14px; }
+dl.facts dt { color: var(--muted); }
+dl.facts dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.small-charts { display: grid; gap: 10px; margin-top: 14px; }
+.small-chart-label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.tile { text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0; overflow: hidden; cursor: pointer; display: grid; }
+.tile:hover { border-color: var(--accent); }
+.tile-image { aspect-ratio: 16 / 9; width: 100%; background-color: var(--surface-sunken); background-repeat: no-repeat; }
+.tile-body { padding: 8px 10px 10px; display: grid; gap: 2px; }
+.tile-name { font-size: 13px; font-weight: 700; line-height: 1.3; }
+.tile-meta { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 1px 6px; border-radius: 4px; margin-right: 4px; }
+.badge-interstate { background: #1e4f9c; color: #fff; }
+.badge-warning { background: var(--warning); color: #fff; }
+.badge-muted { background: var(--surface-sunken); color: var(--muted); }
+.more-row { display: flex; justify-content: center; margin-top: 12px; }
+.button { font: inherit; font-weight: 700; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); cursor: pointer; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); font-weight: 700; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.number { text-align: right; white-space: nowrap; }
+th[title] { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+
+footer { color: var(--faint); font-size: 13px; padding-block: 0 40px; }
+.label-filters { margin: 18px 0 12px; }
+.label-tile { cursor: default; }
+.label-tile:hover { border-color: var(--line); }
+.badge-label { background: var(--accent-soft); color: var(--ink); }
+.badge-label.is-cannot_tell, .badge-label.is-unusable_frame { background: var(--surface-sunken); color: var(--muted); }
+
+/* live cameras and the pavement model: photos left, the full reading and the upload beside them */
+.live-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.live-cameras { min-width: 0; display: grid; gap: 12px; align-content: start; }
+.live-side { position: sticky; top: 130px; display: grid; gap: 12px; max-height: calc(100vh - 146px); overflow-y: auto; }
+.live-side .classify-drop { min-height: 0; padding: 16px; }
+.live-side .classify-previews.is-paired { grid-template-columns: 1fr 1fr; }
+@media (max-width: 900px) {
+  .live-layout { grid-template-columns: 1fr; }
+  .live-side { position: static; max-height: none; overflow: visible; order: -1; }
+}
+/* classify an image */
+.classify-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; }
+.classify-drop { display: grid; place-items: center; gap: 6px; min-height: 220px; padding: 24px; text-align: center; background: var(--surface); border: 2px dashed var(--line); border-radius: 10px; cursor: pointer; color: var(--muted); font-size: 14px; }
+.classify-drop:hover, .classify-drop.is-dragging { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.classify-drop:focus-within { outline: 2px solid var(--series); outline-offset: 2px; }
+.classify-drop strong { color: var(--ink); font-size: 16px; }
+.classify-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.classify-result { display: grid; gap: 12px; scroll-margin-top: 96px; }
+.classify-status { margin: 0; font-size: 14px; color: var(--muted); }
+.classify-status.is-error { color: var(--critical); }
+.classify-verdict { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.classify-class { font-size: 28px; font-weight: 800; line-height: 1.1; }
+.classify-confidence { font-size: 14px; color: var(--muted); }
+.classify-bars { display: grid; gap: 6px; }
+.classify-bar-row { display: grid; grid-template-columns: 112px 1fr 52px; align-items: center; gap: 10px; font-size: 13px; }
+.classify-bar-row .number { text-align: right; }
+.classify-bar-track { height: 10px; background: var(--surface-sunken); border-radius: 5px; overflow: hidden; }
+.classify-bar-fill { height: 100%; border-radius: 5px; background: var(--series-muted); }
+.classify-bar-row.is-best { font-weight: 700; }
+.classify-bar-row.is-best .classify-bar-fill { background: var(--series); }
+.classify-bars.is-compact { gap: 2px; margin-top: 6px; }
+.classify-bars.is-compact .classify-bar-row { grid-template-columns: 92px 1fr 34px; gap: 6px; font-size: 11px; }
+.classify-bars.is-compact .classify-bar-track { height: 6px; }
+.model-opinion { display: grid; gap: 8px; margin: 14px 0; }
+.classify-choice { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.classify-input-column { display: grid; gap: 10px; }
+.classify-choice select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; max-width: 100%; }
+.classify-previews { display: grid; gap: 10px; }
+.classify-previews.is-paired { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.classify-figure { margin: 0; display: grid; gap: 4px; }
+.classify-figure-picture { aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: var(--surface-sunken); }
+.classify-figure-picture img { width: 100%; height: 100%; object-fit: fill; display: block; }
+.classify-figure figcaption { display: grid; font-size: 12px; color: var(--muted); }
+.classify-figure figcaption strong { color: var(--ink); font-size: 13px; }
+.live-tiles .tile.is-selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* ------------------------------------------------------------ overview and classify pages */
+.overview-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.overview-card { display: block; color: inherit; text-decoration: none; }
+.overview-card:hover { border-color: var(--accent); }
+.overview-card h3 { margin: 0 0 6px; }
+.overview-card p { margin: 0; color: var(--muted); }
+.overview-text { max-width: 80ch; margin-bottom: 12px; }
+.overview-text p:first-child { margin-top: 0; }
+.overview-table { border-collapse: collapse; margin: 8px 0 4px; font-size: 14px; }
+.overview-table th, .overview-table td { padding: 4px 16px 4px 0; text-align: left; border-bottom: 1px solid var(--line); }
+.overview-table td.number { text-align: right; font-family: var(--mono); }
+.classify-main .classify-drop, .classify-main .classify-result, .classify-main .panel-note { max-width: 760px; }
+.model-opinion-result { display: grid; gap: 8px; }
+
+/* Airports and road weather stations open in the sidebar too */
+.map .station-mark, .map .road-weather-mark { cursor: pointer; }
+.map .station-mark:hover, .map .station-mark.is-selected { stroke: var(--accent); stroke-width: 2.4; opacity: 1; }
+.map .road-weather-mark:hover, .map .road-weather-mark.is-selected { stroke: var(--accent); stroke-width: 2.4; }
+.detail-cameras { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.detail-cameras .chip { font-size: 12px; }
+.raw-report { font-size: 12px; margin: 2px 0 10px; overflow-wrap: anywhere; color: var(--muted); }
+.overview-confusion { display: grid; gap: 8px; }
+/* model evaluation: tiles with meters, then per condition: finds it (--series) and right when it says it (--series-2) */
+.model-metrics { display: grid; gap: 12px; margin-bottom: 12px; }
+.model-metrics-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.metric-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .metric-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .metric-tiles { grid-template-columns: 1fr; } }
+.metric-tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 6px; align-content: start; box-shadow: var(--shadow); }
+.metric-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.metric-value { font-family: var(--mono); font-size: 32px; font-weight: 600; line-height: 1.1; }
+.metric-note { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.meter { position: relative; height: 8px; border-radius: 999px; background: var(--surface-sunken); }
+.meter-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--series); }
+.meter-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); border-radius: 1px; opacity: .55; }
+.condition-chart { display: grid; gap: 10px; }
+.condition-chart-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.condition-chart-head h3 { margin: 0; }
+.condition-chart .legend { margin: 0; font-size: 12px; }
+.legend-tick { display: inline-block; width: 2px; height: 12px; margin-right: 6px; vertical-align: -1px; background: var(--ink); opacity: .55; }
+.condition-rows { display: grid; }
+.condition-row { display: grid; grid-template-columns: minmax(110px, 160px) 1fr; gap: 12px 24px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+.condition-rows.has-two .condition-row { grid-template-columns: minmax(110px, 160px) 1fr 1fr; }
+.condition-row.is-head { border-top: 0; padding-top: 0; align-items: end; }
+.condition-column-head { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+.condition-column-head strong { font-size: 13px; color: var(--ink); }
+.condition-column-head .legend-swatch { display: inline-block; width: 12px; height: 8px; border-radius: 4px; margin-right: 6px; vertical-align: 1px; background: var(--series); }
+.condition-column-head.is-said .legend-swatch, .condition-bar.is-said .meter-fill { background: var(--series-2); }
+@media (max-width: 640px) {
+  .condition-rows.has-two .condition-row { grid-template-columns: 1fr 1fr; }
+  .condition-rows.has-two .condition-row > :first-child { grid-column: 1 / -1; }
+  .condition-row.is-head > :first-child { display: none; }
+}
+.condition-name { display: grid; font-size: 14px; }
+.condition-name span { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+.condition-bar { display: grid; grid-template-columns: 1fr 40px; align-items: center; gap: 10px; cursor: default; }
+.condition-value { font-family: var(--mono); font-size: 13px; text-align: right; }
+
+.overview-confusion h3 { margin: 0; }
+.confusion-scroll { overflow-x: auto; }
+.confusion-scroll > table { min-width: 640px; }
+.overview-table.confusion th, .overview-table.confusion td { padding: 5px 8px; text-align: center; }
+.overview-table.confusion th[scope="row"], .overview-table.confusion thead tr:last-child th:first-child { text-align: left; }
+.overview-table.confusion .confusion-said { color: var(--muted); font-weight: 600; border-bottom: 0; }
+.overview-table.confusion { width: 100%; }
+.overview-table.confusion .confusion-answer { width: 11%; white-space: normal; overflow-wrap: break-word; vertical-align: bottom; line-height: 1.25; }
+.overview-table.confusion th[scope="row"] { white-space: normal; }
+.confusion-cell { font-family: var(--mono); background: color-mix(in srgb, var(--series-2) calc(var(--share, 0) * 100%), transparent); }
+.confusion-cell.is-right { box-shadow: inset 0 0 0 2px var(--accent); font-weight: 700; }
+
+/* hidden always hides: a class that sets display (.tile is a grid) must not override it ("Show more" relies on it) */
+[hidden] { display: none !important; }
+/* A middle dot between items: room on both sides (text uses dashboard_format.js SEPARATOR, en spaces) */
+.separator { margin: 0 .45em; }
+
+/* latest photos: filter dropdowns */
+.live-filters { margin: 0 0 12px; }
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.filter-dropdown { position: relative; }
+.filter-button { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px;
+  border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; list-style: none; }
+.filter-button::-webkit-details-marker { display: none; }
+summary.filter-button::after { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg); margin-left: 2px; }
+.filter-dropdown[open] summary.filter-button::after { transform: translateY(1px) rotate(-135deg); }
+.filter-button:hover, .filter-button:focus-visible { border-color: var(--accent); }
+.filter-dropdown.is-active > .filter-button, .filter-button.is-active { background: var(--accent-soft); border-color: var(--accent); }
+.filter-clear { font-size: 15px; line-height: 1; color: var(--muted); }
+.filter-menu { position: absolute; z-index: 6; top: calc(100% + 4px); left: 0; min-width: 240px; padding: 6px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgb(0 0 0 / .14); display: grid; }
+.filter-option { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+.filter-option:hover { background: var(--surface-sunken); }
+.filter-option input { accent-color: var(--accent); margin: 0; }
+.filter-count { margin-left: auto; color: var(--muted); font-size: 12px; }
+.filter-rule { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+.filter-hint { font-size: 12px; color: var(--muted); }
+.filter-status { display: flex; gap: 12px; align-items: baseline; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.link-button { font: inherit; font-size: 12px; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
+</style>
+
+<header class="top-bar">
+  <div class="wrap">
+    <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">NE</span>Nebraska Camera Weather</a>
+    <nav class="top-nav" aria-label="Pages">
+      <a href="index.html" data-page="overview">Overview</a>
+      <a href="map.html" data-page="map">Map &amp; cameras</a>
+      <a href="classify.html" data-page="classify">Classify an image</a>
+      <a href="label.html" data-page="label">Label</a>
+    </nav>
+    <span class="labeler" id="labeler"></span>
+  </div>
+  <div class="update-bar" id="update-bar" role="status" hidden>
+    <span>Newer data is available.</span>
+    <button type="button" class="update-bar-button" id="update-bar-button">Reload</button>
+  </div>
+</header>
+<script>
+// The top bar is shared by every page (dashboard_export.PAGES); the page's own <html data-page> marks its link.
+document.querySelector(`.top-nav a[data-page="${document.documentElement.dataset.page}"]`)?.setAttribute("aria-current", "page");
+</script>
+<div class="status-strip">
+  <div class="wrap"><span class="updated" id="updated-label">Loading…</span></div>
+</div>
+
+<main class="wrap">
+  <section id="map" aria-labelledby="map-heading">
+    <h2 id="map-heading">Cameras and weather stations</h2>
+    <p class="section-lede">Click a camera, airport, road weather station or message sign for details.</p>
+    <div class="map-layout">
+      <div class="panel map">
+        <div class="map-frame">
+          <div id="map-canvas"></div>
+          <div class="map-zoom" role="group" aria-label="Map zoom">
+            <button type="button" class="map-zoom-button" id="map-zoom-in" aria-label="Zoom in">+</button>
+            <button type="button" class="map-zoom-button" id="map-zoom-out" aria-label="Zoom out">−</button>
+            <button type="button" class="map-zoom-button" id="map-zoom-reset" aria-label="Show the whole state">⤢</button>
+          </div>
+          <div class="map-area-tools">
+            <button type="button" class="map-area-button" id="map-select-area" aria-pressed="false">Select area</button>
+            <button type="button" class="map-area-clear" id="map-area-clear" hidden></button>
+            <span class="map-area-hint" id="map-area-hint" role="status" hidden></span>
+          </div>
+        </div>
+        <div class="map-legend">
+          <span data-legend="camera-updating" tabindex="0" role="button" aria-pressed="false"><span class="legend-dot" style="background:var(--series)"></span>Camera</span>
+          <span data-legend="camera-silent" tabindex="0" role="button" aria-pressed="false"><span class="legend-dot" style="background:var(--warning)"></span>Camera, no new frame in 60 min</span>
+          <span data-legend="camera-no-airport" tabindex="0" role="button" aria-pressed="false"><span class="legend-dot" style="border:2px solid var(--series)"></span>Camera, no airport within 30 mi</span>
+          <span data-legend="airport" tabindex="0" role="button" aria-pressed="false"><span class="legend-diamond"></span>Airport weather station</span>
+          <span data-legend="road-weather" tabindex="0" role="button" aria-pressed="false"><span class="legend-triangle"></span>Road weather station</span>
+          <span data-legend="sign" tabindex="0" role="button" aria-pressed="false"><span class="legend-sign is-lit"></span>Message sign</span>
+        </div>
+      </div>
+      <aside class="panel detail" id="camera-detail" aria-live="polite"></aside>
+    </div>
+  </section>
+
+  <section id="live" aria-labelledby="live-heading">
+    <h2 id="live-heading">Latest photos</h2>
+    <p class="section-lede">The latest frame from each camera, west to east.</p>
+    <div class="live-filters" id="live-filters" role="group" aria-label="Filter the latest photos"></div>
+    <div class="tiles live-tiles" id="classify-camera-tiles"></div>
+  </section>
+
+</main>
+<footer class="wrap" id="footer"></footer>
+<div class="tooltip" id="tooltip" hidden></div>
+
+<script>
+/* Pure text and number formatting for the dashboard: no page elements, no shared state.
+   Tested with Node (tests/test_dashboard_format.py runs tests/dashboard_format.test.js). */
+
+function formatNumber(value, digits = 0) {
+  if (value === null || value === undefined || Number.isNaN(value)) return "–";
+  // A true minus sign (U+2212), as in the page's notes, rather than a hyphen.
+  return Number(value).toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits }).replace(/^-/, "\u2212");
+}
+function parseUtc(text) { return text ? new Date(text) : null; }
+function formatLocalTime(text, withDate = true) {
+  const moment = parseUtc(text);
+  if (!moment) return "–";
+  if (!withDate) return moment.toLocaleString(undefined, { hour: "numeric", minute: "2-digit" });
+  // A weekday alone is ambiguous more than about a week away (e.g. the end of a year-long collection)
+  const isWithinAWeek = Math.abs(moment.getTime() - Date.now()) < 6 * 24 * 3600 * 1000;
+  return moment.toLocaleString(undefined, isWithinAWeek
+    ? { weekday: "short", hour: "numeric", minute: "2-digit" }
+    : { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+}
+function formatAge(text) {
+  const moment = parseUtc(text);
+  if (!moment) return "never";
+  const minutes = Math.round((Date.now() - moment.getTime()) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48 ? `${hours} h ${minutes % 60} min ago` : `${Math.round(hours / 24)} days ago`;
+}
+function formatVisibility(miles, isAtMaximum) {
+  if (miles === null || miles === undefined) return "–";
+  return isAtMaximum ? "10+ mi" : `${formatNumber(miles, miles < 1 ? 2 : 1)} mi`;
+}
+/* Airport weather codes -> plain words, e.g. "+TSRA BR" -> "heavy thunderstorm with rain, mist" */
+const weatherPhenomenonWords = { RA: "rain", SN: "snow", DZ: "drizzle", PL: "ice pellets", GR: "hail", GS: "small hail",
+  SG: "snow grains", IC: "ice crystals", UP: "unidentified precipitation", FG: "fog", BR: "mist", HZ: "haze", FU: "smoke",
+  DU: "dust", SA: "sand", SQ: "squalls", FC: "funnel cloud", VA: "volcanic ash", PY: "spray", PO: "dust whirls",
+  SS: "sandstorm", DS: "dust storm" };
+const weatherDescriptorWords = { MI: "shallow", PR: "partial", BC: "patchy", DR: "drifting", BL: "blowing", FZ: "freezing" };
+function describeWeatherGroup(group) {
+  let intensity = "", isNearby = false;
+  if (group.startsWith("-")) { intensity = "light "; group = group.slice(1); }
+  else if (group.startsWith("+")) { intensity = "heavy "; group = group.slice(1); }
+  if (group.startsWith("VC")) { isNearby = true; group = group.slice(2); }
+  const descriptors = [];
+  while (["MI", "PR", "BC", "DR", "BL", "SH", "TS", "FZ"].includes(group.slice(0, 2))) { descriptors.push(group.slice(0, 2)); group = group.slice(2); }
+  const phenomena = [];
+  for (let index = 0; index < group.length; index += 2) phenomena.push(weatherPhenomenonWords[group.slice(index, index + 2)] || group.slice(index, index + 2));
+  const modifiers = descriptors.filter(code => weatherDescriptorWords[code]).map(code => weatherDescriptorWords[code]).join(" ");
+  let phrase = [modifiers, phenomena.join(" and ")].filter(Boolean).join(" ");
+  if (descriptors.includes("SH")) phrase = phrase ? `${phrase} showers` : "showers";
+  if (descriptors.includes("TS")) phrase = phrase ? `thunderstorm with ${phrase}` : "thunderstorm";
+  return `${intensity}${phrase}${isNearby ? " nearby" : ""}`.trim();
+}
+function describeWeather(rawCodes) {
+  if (!rawCodes) return "none reported";
+  return rawCodes.split(/\s+/).filter(Boolean).map(describeWeatherGroup).join(", ");
+}
+
+function niceMaximum(value) {
+  if (!value || value <= 0) return 1;
+  const magnitude = 10 ** Math.floor(Math.log10(value));
+  for (const step of [1, 2, 2.5, 5, 10]) if (step * magnitude >= value) return step * magnitude;
+  return 10 * magnitude;
+}
+
+/* How often an airport reports, measured from its own reports over the last 48 hours. */
+function describeReportInterval(station, isLong = false) {
+  const minutes = station.routine_report_interval_minutes;
+  const long = {
+    five_minute: "reports every 5 minutes (temperature hourly)",
+    twenty_minute: "reports every 20 minutes",
+    hourly: "reports hourly",
+    other: minutes ? `reports about every ${formatNumber(minutes)} minutes` : "report interval unknown",
+    unknown: "report interval unknown",
+  };
+  const short = { five_minute: "5 min", twenty_minute: "20 min", hourly: "60 min", other: minutes ? `~${formatNumber(minutes)} min` : "unknown", unknown: "unknown" };
+  return (isLong ? long : short)[station.report_interval] || (isLong ? long.unknown : short.unknown);
+}
+
+
+
+/* Between items in a line of text: a middle dot with an en space each side (a plain space looks cramped). */
+const SEPARATOR = "\u2002·\u2002";
+/* A road station's latest raw reading, e.g. "air 64 °F · pavement 71 °F · wind 7 mph at Thu 12:05 PM" */
+function describeRoadReading(station) {
+  const parts = [];
+  if (station.air_temperature_fahrenheit !== null && station.air_temperature_fahrenheit !== undefined) parts.push(`air ${formatNumber(station.air_temperature_fahrenheit)} °F`);
+  if (station.pavement_temperature_fahrenheit !== null && station.pavement_temperature_fahrenheit !== undefined) parts.push(`pavement ${formatNumber(station.pavement_temperature_fahrenheit)} °F`);
+  if (station.wind_speed_knots !== null && station.wind_speed_knots !== undefined) parts.push(`wind ${formatNumber(station.wind_speed_knots * 1.15078)} mph`);
+  return `${parts.join(SEPARATOR) || "no values"} at ${formatLocalTime(station.latest_observed_at_utc)}`;
+}
+
+/* NDOT road condition classes (Roboflow labels) and our two extra ones, as people read them. */
+/* Distances are stored in kilometers and shown in miles. */
+const MILES_PER_KILOMETER = 0.621371;
+function formatDistance(kilometers, digits = 1) {
+  if (kilometers === null || kilometers === undefined) return "–";
+  return `${formatNumber(kilometers * MILES_PER_KILOMETER, digits)} mi`;
+}
+const STATION_RANGE_TEXT = "30 mi";   // maximum_station_distance_kilometers (48.28 km) of the linking code
+
+const roadConditionNames = {
+  dry_pavement: "Dry", wet_pavement: "Wet", damp_pavement: "Damp", frost: "Frost", snow: "Snow",
+  compacted_snow: "Compacted snow", drifted_snow: "Drifted snow", slush: "Slush", ice: "Ice",
+  cannot_tell: "Can't tell", unusable_frame: "Unusable",
+};
+function describeRoadCondition(name) {
+  if (name === null || name === undefined || name === "") return "–";
+  return roadConditionNames[name] || String(name).replace(/_/g, " ");
+}
+if (typeof module !== "undefined") module.exports = { describeRoadReading, formatNumber, parseUtc, formatLocalTime, formatAge, formatVisibility, describeWeatherGroup, describeWeather, niceMaximum, describeReportInterval, describeRoadCondition, formatDistance, STATION_RANGE_TEXT };
+/* Generated by tools/build_county_map.py from the US Census Bureau's 2024 county boundaries; do not edit. */
+const NEBRASKA_COUNTIES = {"source":"US Census Bureau cartographic boundary file 2024, counties 1:500,000 (Nebraska)","step":0.0001,"lines":[[-983051,427612,0,234,-51,0,4,980],[-983051,427612,-102,24,-41,27,-212,44,-87,1,-106,-32,-73,1,-63,13,-71,32,-354,35,-127,-10,-53,-52,-59,11,-59,-6,-199,-38,-101,39,-53,2,-98,28,-153,0,-51,17,-74,-17,-62,30,-63,-15,-42,29,-131,41,-74,2,-115,-29,-164,8,-193,95,-123,46,-135,27,-43,41,-59,30,-177,54,-70,-18,-108,-45,-149,16,-189,-10,-145,46,-128,80,-77,25,-198,95,-157,-5,-137,-31,-46,1,-141,33,-70,25,-218,154,-29,9,-109,-33,-117,-1,-122,-19,-41,2,-65,21,-44,23,-77,88,-130,69,-139,135,-56,37,-79,20,-9,33,-54,18,-74,83,-124,26,-155,-3,-117,-20,-24,-10,-16,-28,-46,-25,-37,6,-103,-24,-144,-95,-43,-8,-181,-97,-32,-37,-103,-3,-70,-22,-222,-38,-243,-79,-74,-41,-151,-23,-107,-1,-123,-46,-127,-78,-117,-19,-172,-45,-180,-88,-235,-53,-78,-47],[-983051,427612,-4,-3243,53,0],[-1026776,420053,1970,22,4140,17],[-1026776,420053,-11,-1908,17,-275,74,-291,53,-147,285,-4,-22,-290,15,-2750],[-1026776,420053,-202,-5],[-982956,419150,-2,-1738],[-982956,419150,4623,13],[-982956,419150,2,1739,-52,0],[-978298,415262,-557,-3,-9,-145,-1549,-9,-2,-145,-583,-6,3,-146,-1918,-1],[-978298,415262,1262,6,-2,-1319],[-978298,415262,-13,788,6,1372],[-1007774,403495,-22,255,-34,1667,31,1406,21,178],[-1007774,403495,-3205,14,-2255,-3],[-1007774,403495,190,0],[-1007584,403495,2580,5,1346,15,969,-23,711,8],[-1007584,403495,-26,-1746,25,-186,-3,-1540],[-1014065,417432,-194,-1],[-1014065,417432,-8,-3478],[-1014065,417432,2811,-8,1818,-24,1011,4],[-982781,403503,-4458,1],[-982781,403503,0,3480],[-982781,403503,45,1],[-994173,406708,-65,25,-120,2,-86,44,-32,2,-141,-19,-34,-15,-162,9,-71,-10,-99,3,-120,21,-198,-17,-130,55,-161,-1,-155,-32,-88,-3,-168,26,-70,32,-150,31,-212,-12],[-994173,406708,9,289,-102,1,6,3467],[-994173,406708,56,-32,76,16,75,-14,25,4,46,-17,33,2,102,-24,61,2,181,51,131,0,71,18,114,-28,27,3,142,-46,106,-16,168,-10,40,10,72,1,59,17,165,-56,220,13,16,8,65,-4,80,14,98,-20,118,14,34,-9],[-960102,402615,-5,-2609],[-960102,402615,4577,4],[-960102,402615,-565,5],[-978344,424377,-4658,-8],[-978344,424377,-1,-3479],[-978344,424377,3491,9],[-977038,413949,1053,2,2,-620],[-977038,413949,-17,-858,-1431,-13,-497,4,4,-146,-1552,-5,0,-146,-486,2,2,-147,-735,10,-1004,-7,15,1296,-127,0],[-1020556,412215,3,1737,707,-2],[-1020556,412215,-5548,1],[-1020556,412215,1,-1740,37,-1,0,-435],[-1033633,420029,-382,6],[-1033633,420029,968,-9,1349,12,2693,-25,849,14,269,17,527,10],[-1033633,420029,18,-1727,-17,-429,6,-433,-78,-7,0,-441],[-969161,403497,28,0,7,1739],[-969161,403497,-3,-3482],[-969161,403497,-4526,7],[-957100,405238,-403,-8,-3167,1],[-1002676,420861,21,-3462],[-1002676,420861,1000,-3],[-1002676,420861,-5785,21],[-1002233,407003,-5545,-2],[-1002233,407003,-9,3463],[-1002233,407003,2416,-3],[-978305,417422,4624,10],[-978305,417422,-17,0,-11,1741],[-996870,420861,-2862,-8,-1944,5],[-996870,420861,246,-1],[-996870,420861,2,-3458],[-973687,403504,-4521,1],[-973687,403504,3,3482],[-973687,403504,-5,-3483],[-982914,413939,-4529,3],[-982914,413939,48,0],[-982914,413939,1,868],[-982913,414807,4,2605,-49,0],[-1026978,420048,-10,218,-33,247,-3,414,-399,-3,7,853,-49,723,-12,1020,-38,51,21,828,-240,0],[-996422,403512,-4526,0],[-996422,403512,-20,663,7,2674],[-996422,403512,117,-1],[-963274,411900,-51,56,-182,86,-36,33,-71,117,-41,163,84,135,63,72,11,60,-9,30,-100,152,-65,81,-85,81,-63,39,-86,27,-171,114,-21,55,17,16,11,70,-5,79,-64,171,-65,93,-41,31,-152,40,-199,102,-112,129],[-963274,411900,4041,12],[-963274,411900,27,-41,31,-92,8,-147,45,-134,4,-46,-34,-75,-6,-44,89,-168,-59,-68,-94,-43,-66,-46,-38,-43,-22,-39,-9,-89,17,-45,73,-90,59,-99,57,-141],[-1002655,417399,-4459,-1],[-1002655,417399,143,-1],[-963290,413931,3915,0],[-963290,413931,1,435,-384,1,1,143,-193,3,1,144,-192,1,-3,147,-193,-2,0,146,-96,0,3,290,-94,0,-9,1597],[-963290,413931,-1417,1],[-1026104,412216,10,1735,-273,1,2,436],[-1026104,412216,2,-1734,-107,-2,-1,-454],[-978333,419163,-12,1735],[-1013234,403506,-194,-2],[-1013234,403506,-16,-211,-3,-364,13,-2904],[-1020516,403492,7088,12],[-1001985,428461,107,-85,88,-13,26,-15,131,-14,12,-18,-11,-28,19,-12,109,49,50,-23,14,-61,100,-35,-8,-23,-27,-14,-15,-24,50,-67,129,-27,37,3,31,-20,10,-37,61,-8,37,-19,86,-9,116,-40,147,-17,44,-29,83,-21,133,-4,111,27,103,-22,44,19,90,12,137,-39,82,-38,81,-56,89,-28,49,8,63,-11,104,8,215,-52,63,-6,78,12,137,-29,110,24,76,7,52,-10,69,16,51,-2,35,-44,7,-58,30,-59,35,-17,142,29,180,-108,184,-39,54,-10,55,9,98,-27,19,-14,32,-2,33,13,193,13,122,-41,165,-25,126,-39,183,34,74,-21,36,5,42,20],[-1001985,428461,-1,-651,153,0,1,-3475,157,-2,-1,-3475],[-1001985,428461,1,1524],[-1020517,410024,-1,15],[-1020518,410039,186,-8,3622,5,2489,-9,576,13,1145,0],[-969059,414534,217,-6,141,-29,81,-6,52,-18,25,-20,125,-8,41,12,39,-2,42,-25,144,-36,49,5,125,46,32,-8,60,6,73,38,70,18,278,-5,138,-42,225,-147,42,-14,25,6,98,-42,210,4,170,33,49,34,105,34,47,-6,16,-12,208,-1,54,-12,38,15,346,-13,103,-34,104,-65,170,-80,114,-71,108,-41,53,-76,83,-26,21,9,16,26,40,-42,175,-1],[-969059,414534,1,-593,-24,0,-8,-1050,5,-2430],[-969059,414534,0,30],[-969059,414564,-151,-3,-55,-10,-282,-115,-100,-18,-269,-156,-71,-63,-115,-44,-129,-25,-337,-5,-252,-128,-92,-68,-152,-50,-143,0,-88,-16,-77,-31,-53,-9,-118,3,-242,-58,-72,23,-136,67,-269,-22,-273,6],[-969059,414564,0,2864],[-982872,410464,-4348,3],[-982872,410464,48,0,-2,-1777],[-982872,410464,6,3475],[-1000948,403512,-1030,-12],[-1000948,403512,-3,875,1139,-4,-5,2617],[-973681,417432,1157,-1],[-973681,417432,-3,3477],[-1007114,417398,-23,-1732,5,-1731],[-1007114,417398,-1311,6],[-982740,400025,4,3479],[-992033,413941,4517,0],[-992033,413941,-4,-1102,-39,-2369],[-992033,413941,-92,1,5,3464],[-973684,420909,3490,-3],[-973684,420909,7,2610],[-973684,420909,-4661,-11],[-1014073,413954,-5773,-4],[-1014073,413954,1376,-5],[-978248,406985,7,-3480],[-978248,406985,4564,1],[-978248,406985,-9,1],[-970194,420906,1957,-2],[-970194,420906,-5,-3476],[-1002511,413933,-17,1735,16,1730],[-1002511,413933,-4621,2],[-1002511,413933,150,0,-1,-713,19,-446,-33,-1155,-6,-1154,140,1],[-969126,405236,4,436,-17,435,4,872],[-969126,405236,2182,-5,1222,7,1086,-8],[-975983,413331,1,-159,-45,-26,-29,-12,-60,1,-194,-68,-109,-6,-6,36,-161,-48,20,-34,-79,-68,-41,34,-105,-55,-368,-284,-257,-145,-32,0,-55,-30,-157,-118,-250,-289,-138,-91,34,-43,-34,-16,-66,-59,-169,-96,0,-21],[-975983,413331,119,7,158,35,140,64,342,182,37,-1,26,12,123,19,82,7,193,-5,262,37,151,67,78,11,102,42,196,40,53,22,68,60,171,34],[-973681,410469,4572,-8],[-973681,410469,-3,-3483],[-973681,410469,-1,3495],[-973681,410469,-4582,-3],[-996305,403511,4511,-4],[-996305,403511,6,-2620,16,-872],[-972524,417431,0,-3044,-11,-545],[-972524,417431,2325,-1],[-978263,410466,-16,0,-4,1268],[-978263,410466,6,-3480],[-1034443,424373,-357,0,-3,3476,-228,0,-20,2159],[-1034443,424373,2,-3466,425,-3,1,-869],[-1034443,424373,4438,5,2271,21],[-992120,417406,4529,-2],[-992120,417406,-98,2],[-982826,408687,75,109,388,338,95,46,113,125,86,61,371,182,181,207,54,88,137,59,320,185,10,-10,62,19,44,1,53,53,-7,12,88,24,214,192,242,119,195,231,101,55,300,125,36,-52,110,44,120,22,194,88,135,35,251,101,117,85,19,35,249,233,190,235],[-982826,408687,-3,-1704],[-973682,413964,0,12,35,-2,238,-63,302,89,58,10,171,-4,102,-32,161,-111,80,-21],[-987516,413941,8,1028,-14,2435],[-987516,413941,73,1],[-1001936,400016,-16,2620,-26,864],[-1007132,413935,-3845,16,-1720,-2],[-996435,406849,-106,23,-108,5,-26,25,-64,24,-45,16,-83,10,-73,40,-53,8,-2824,0],[-964636,405230,3966,1],[-964636,405230,-1,-2608],[-964636,405230,-2,2610],[-1012480,406978,-974,3],[-1012480,406978,-2,2031,-18,1031],[-1012480,406978,2854,24,1848,-1],[-987485,410466,-7,586,21,140,-15,146,20,2176,23,428],[-987485,410466,265,1],[-987485,410466,-4591,4],[-992346,420880,-1235,-13,-3043,-7],[-992346,420880,5,3465,-105,1,-12,3479,-110,2,-2,216],[-992346,420880,119,-1],[-987268,403504,29,0],[-987268,403504,-4526,3],[-987268,403504,4,-3482],[-964448,416836,3231,-6],[-964448,416836,6,582,-1110,2],[-964637,402622,3970,-2],[-964637,402622,0,-2612],[-960667,402620,-4,871,11,0,0,74,-10,1666],[-1012500,410040,-2,434,-202,0,7,3475],[-992076,410470,-2184,-5],[-982958,417412,-4564,-8],[-1020666,420092,580,-3,22,873],[-1020666,420092,-12,-2671,823,2],[-965552,417420,3,2739],[-965552,417420,-3507,8],[-1027734,424399,0,3454,-193,-1,6,2148],[-973684,406986,4549,-7],[-978257,406986,-4524,-3],[-1019846,413950,-9,3473],[-991792,406605,87,-20,116,16,118,-28,87,1,229,-26,345,22,158,-19,74,6,47,-17,113,13,81,-28,308,12,69,-15,223,48,102,-5,53,-14,94,0,33,-13,53,7,34,-10,59,14,80,-18,42,8,126,-12,56,16,48,-5,29,7,23,23,86,11,42,24,110,-10,168,57,84,50,82,3,67,45,91,10,46,-7,93,6,55,35,71,16,95,-6,92,32,126,6,40,27,68,20,90,1,62,-14,93,24],[-991792,406605,-2,-3098],[-992227,420879,9,-3471],[-992227,420879,4615,6],[-994260,410465,-5693,9,-2289,-8],[-1013428,403504,-26,3477],[-978215,400020,7,3485],[-992570,428043,-6,977,8,29,28,0,-5,932],[-992570,428043,-95,-64,-84,-31,-81,0,-33,14,-139,0,-75,-40,-14,3,-88,-28,-115,-62,-102,-38,-175,5,-72,22,-137,-2,-73,-51,-106,-48,-37,-9,-156,7,-50,-24,-13,-19,-95,-61,-61,-81,-75,-9,-111,4,-68,-15,-55,-107,-24,-26,-58,-29,-104,-42,-123,1,-74,-17,-200,-86,-112,-34,-84,7,-91,37,-157,23,-110,-2,-93,-25,-108,-3,-187,18,-49,10,-126,62,-219,48,-122,-19,-56,-23],[-970178,423513,3,868,22,-1,5,2491,-10,745],[-970178,423513,1,-868,1952,-2],[-970178,423513,-3499,6],[-969109,410461,-2,-3481,-24,-1],[-969109,410461,24,0],[-1033825,410022,0,455,68,-1,1,2585,-20,154,0,731],[-1014259,417431,-7,3491],[-1014259,417431,-5596,-8],[-1026365,414388,-7325,-10],[-1008461,420882,0,-876,36,-2602],[-1008461,420882,-5805,40],[-974849,428504,-2,-637,-10,-14,8,-3467],[-1020064,420962,-339,5,21,3466,-285,2,-2,3420,-181,0,25,2139],[-1020064,420962,1513,-20,4285,-20],[-978208,403505,-33,0],[-1033776,413946,71,1,15,431],[-1033776,413946,-752,-11,-477,11,-2966,-15,-2552,1],[-987220,410467,6,-3478],[-1034015,420035,-587,7,-3931,-38,-1994,13],[-982736,403504,4495,1],[-1033690,414378,19,622,-33,1992],[-987214,406989,-30,0,0,-91],[-987214,406989,4385,-6],[-991794,403507,3,-3487],[-964638,407840,-1,2321],[-964638,407840,6296,-2],[-964639,410161,1144,-8,5,297,298,0],[-964639,410161,0,290,-4446,10],[-983002,424369,-4,-3480],[-970199,417430,1140,-2],[-987239,403504,-5,3394],[-968237,420904,12,1739],[-968237,420904,2682,-4,6,-741],[-996868,417403,-2760,-7,-396,-11,-2488,13],[-996868,417403,3071,12,1579,-7],[-963192,410450,79,-86,93,-70,176,-77,218,-29,118,0,32,-10,68,-44,50,-61,28,-64,97,-53,44,-13,113,13,97,41,104,25,72,40,223,70,47,27,86,17,52,67,83,71,121,72,92,98,97,48,65,0,125,39,76,9,104,53,69,21,222,6,60,-24,100,-21,150,-10,112,-63,46,-15,53,-2,32,9,70,25,45,35,63,14,79,-9,70,-23,106,1,175,21,83,-12,130,8,75,-10,97,-51],[-965549,420159,515,-2,430,14,1508,-19,2,315,365,6],[-1013454,406981,-947,-1,-1883,22,-4230,-27],[-967267,422780,5,-139,-963,2],[-967267,422780,3703,-15],[-967267,422780,3,1528,3,66,41,1,-2,872,907,-4],[-983006,420889,-4606,-4],[-987612,420885,21,-3481],[-996624,420860,-14,3486,-121,-2,-18,2965],[-982781,406983,-48,0],[-987522,417404,-69,0],[-973677,423519,1,869,-1177,-2],[-1033704,416992,-6824,-14]]};
+/* Generated by tools/build_road_map.py from US Census Bureau TIGER/Line 2024 roads; do not edit. */
+const NEBRASKA_ROADS = {"source":"US Census Bureau TIGER/Line 2024, primary and secondary roads (Nebraska)","step":0.0001,"interstate":[[-963806,424469,-238,26,-304,-2],[-1021904,410023,143,121,247,145],[-959532,412264,-24,32,16,80,4,244,29,14,162,-3,54,-12,36,-23,38,2],[-978258,408210,-925,-5,-263,15,-2052,1,-1328,-11],[-1033761,412204,-86,15,-105,3,-595,2,-342,-14,-1284,4,-723,-79,-723,-192,-110,-18,-656,-3,-237,-15,-230,14,-1015,5,-374,-57,-293,-60],[-1012703,411171,93,10,88,21,294,137,172,44,109,8,565,-6,575,22,1335,-59,636,-136,683,-85,416,2,365,-56,753,-128,255,-88,208,-17,201,-104,479,-174,99,-28,265,-36,104,-27,264,-113,541,-166,564,-214,312,-47,235,-48,72,-39,107,-115,121,-84,548,-222],[-973684,408216,-1925,6,-373,-9,-1519,7,-757,-7],[-978258,408210,757,8,1506,-7,272,8,2039,-5],[-964637,409213,258,121,307,261,218,137,205,151,515,179,47,42,58,92,60,70],[-1033761,412204,215,-73,324,-67,432,-45,323,-24,358,-9,379,-40,105,-21,99,-34,360,-158,284,-172,374,-209,140,-70,148,-44,108,-72,84,-27,777,-10,343,27,424,-25,2378,8],[-964350,424490,317,2,226,-24],[-960871,412300,20,187,75,62,13,23,3,275,46,132,10,212,24,45,134,80,441,140,239,18,199,-27,96,11],[-987215,407224,226,-3,313,57,366,140,201,125,84,41,437,133,506,228,666,181,338,106,76,2,108,-34,52,-5,433,64,263,-43,320,-4],[-978258,408213,-928,-5,-276,15,-2086,0,-1278,-11],[-1026106,411137,-2393,-8,-416,25,-334,-27,-778,10,-85,26,-108,71,-140,42,-141,69,-377,210,-294,178,-361,158,-99,33,-98,19,-385,41,-323,7,-555,32,-528,99,-240,80],[-1020556,410533,-359,-105,-450,-70,-77,-32,-50,-52,-41,-11,-1069,171,-1210,70,-420,56,-110,27,-94,40,-216,135,-87,42,-98,32,-310,71,-355,159,-100,35,-152,25,-352,11],[-959533,412267,-21,26,17,81,6,247,27,12,159,-3,52,-12,38,-23,38,2],[-969107,408204,378,-3,192,16,260,0,569,-60,112,5,51,28,122,172,248,246,195,114,140,127,176,110,36,7,876,9,129,-37,45,1,244,78,435,80,262,116],[-962969,410266,45,50,11,31,-51,171,8,64,194,237,68,45,391,197,166,129,438,165,167,171,192,123,168,144,163,113],[-969107,408206,378,-3,188,16,268,0,502,-55,109,-7,69,8,46,26,123,172,242,242,202,120,139,126,176,110,37,9,884,8,116,-35,39,-2,261,81,431,80,260,115],[-967077,408181,-41,68,-2,265,-42,116],[-994166,406927,318,-27,433,2,252,-56,265,-36,173,-36,524,-51,407,3,314,-25,424,1,201,-11,660,6,64,12,211,82,279,40,261,72,214,-2,477,51,519,155,521,109,110,11,324,-6],[-1026106,411139,349,-10,156,-26,92,-31,365,-163,309,-71,96,-31,94,-46,212,-132,94,-41,110,-26,419,-56,1200,-68,1034,-165,51,11,99,54,70,25,444,68,356,105],[-1021899,410023,151,127,325,186],[-961009,411906,50,51,24,116,27,61,1,80,45,28,172,-19,174,-1,70,16,425,-2,178,-11,259,49,77,-14,75,2,106,35,217,19],[-987215,407221,236,-2,305,57,375,144,262,156,445,137,517,232,657,178,332,104,83,4,109,-34,50,-4,441,63,253,-42,324,-4],[-1020556,410536,299,81,370,16,652,141,407,29,554,133,240,27,241,41,396,133,124,15,233,2,226,50,589,2,285,-23,476,-7,100,-13,518,-114,93,-9,100,6,165,36,96,11,512,-15,550,59,627,34],[-969107,408206,-305,13,-936,-8,-244,10,-1015,4,-2077,-9],[-994166,406930,290,-27,458,2,255,-56,276,-38,155,-33,536,-53,393,3,321,-25,425,2,198,-11,667,6,59,11,214,83,283,41,253,70,216,-2,485,53,517,155,515,108,106,10,329,-5],[-1040534,411806,311,64,337,53,1035,-4,237,-14,216,15,676,3,126,23,713,188,730,79,1260,-5,348,14,630,-2,154,-18],[-967085,408181,-36,70,-2,267,-40,110],[-962973,410268,44,48,12,34,-50,160,7,72,194,239,59,40,400,200,174,133,435,164,161,166,200,130,170,146,154,106],[-960869,412303,21,183,74,62,15,29,2,272,46,131,11,217,23,38,132,79,439,139,241,19,204,-28,91,12],[-961013,411906,51,52,25,118,27,59,-1,76,44,31,173,-17,182,0,75,16,398,-2,198,-12,256,48,77,-14,77,2,101,35,222,21],[-1020556,410533,284,79,385,18,646,141,404,28,566,135,243,27,233,40,398,133,117,15,239,3,228,50,586,2,283,-24,485,-7,610,-126,103,-10,94,6,163,36,95,11,505,-15,555,59,631,35],[-1012703,411169,98,10,92,23,283,134,182,45,105,7,582,-5,547,21,1321,-57,103,-15,552,-122,671,-84,425,1,381,-58,745,-127,251,-87,209,-17,201,-105,480,-175,124,-31,221,-29,103,-23,282,-119,541,-167,568,-215,298,-44,236,-47,79,-40,105,-113,120,-85,554,-224],[-964637,409217,257,120,302,258,242,154,179,134,513,178,54,43,60,97,57,67],[-994166,406930,-287,22,-287,-18,-350,2,-402,-30,-111,1,-379,72,-275,26,-433,87,-121,50,-372,215,-101,34,-438,101,-92,30,-502,209,-688,378,-382,149,-364,129,-593,274,-480,177,-177,41,-705,280,-185,116,-354,148],[-994166,406927,-274,23,-295,-18,-357,2,-399,-30,-103,0,-392,73,-284,28,-429,87,-120,52,-360,209,-96,33,-447,103,-105,36,-492,204,-698,383,-746,278,-580,268,-486,179,-174,40,-714,284,-172,111,-355,149],[-969107,408204,-291,13,-930,-9,-261,11,-1402,4,-1693,-9]],"us":[[-974538,420314,4,10],[-974510,420325,-24,-1],[-983740,405807,0,43,-434,5,-72,-10,-129,0],[-974534,420324,-4,-10],[-974070,420328,-83,-1],[-973944,420329,65,1],[-973554,414386,-3,-94,-125,3],[-964475,414513,-722,-4,-24,11,-7,28],[-974295,420326,-215,-1],[-974070,420328,-83,-1],[-973878,420332,-66,-3],[-974534,420325,24,0],[-973877,420312,-2,18],[-974295,420326,102,1],[-973877,420312,-2,18],[-958591,406529,0,22],[-974070,420328,126,1],[-958590,406531,-1,20],[-974153,420327,-40,0],[-974295,420326,102,1],[-974539,420313,1,1],[-973812,420185,-12,36,-49,49,-4,42],[-958591,406551,3,263,-20,33,-108,49,-36,53,-38,19,-326,2],[-1039104,419636,-328,-2,-373,27,-195,31,-196,72,-128,118,-57,71,-119,65],[-1021270,413226,-20,32,-32,21,-1411,540,-588,198,-220,13,-35,21,-106,115,-28,15,-122,14,-2257,757,-112,45,-56,37,-110,35],[-1029851,416029,-442,233,-208,5,-55,17,-433,349,-7,72],[-1036876,418811,-67,13,-556,388,-208,79,-241,119,-79,17,-171,2,-552,210,-354,-3],[-1036877,418812,-61,11,-566,393,-194,73,-248,122,-76,17,-175,1,-549,211,-358,-4],[-1030996,416705,-1056,3,-453,163,-489,229,-269,68],[-1017151,411152,12,64,-40,33],[-1026367,415069,-47,36,-149,76,-149,48,-163,80,-452,262,-1068,338,-86,50],[-966115,412170,33,80,54,41,0,55],[-966300,411108,38,8,53,111,-16,904,9,36,93,0],[-995215,425796,20,0],[-995268,425795,-110,0],[-989518,405030,126,30,-126,-29],[-962345,412628,189,1],[-987218,407857,87,9,1802,536,1304,595,61,80,51,27],[-976158,408860,-9,3],[-962072,412630,998,1],[-960714,412635,-61,-1],[-960700,412633,-117,-1],[-995489,425795,-97,0],[-962345,412629,1304,4],[-989604,405016,86,15],[-967843,402322,0,17],[-989603,405015,85,15],[-983925,405681,-192,-1],[-987241,405677,3124,3],[-983925,405681,-96,-1],[-983925,405681,3,289],[-983925,405755,-1,-71],[-983925,405681,-96,-1],[-996764,425501,-96,-5,-113,-31,-103,22,-74,-5,-81,23,-1602,-7,-512,76,-830,32,-510,138,-29,-3,-57,-26,-269,-22,-35,14,-77,74,-242,161,-283,120,-155,97],[-991213,406994,-58,0],[-991271,406994,58,0],[-959116,408133,-20,0],[-959279,410588,9,-48,101,-119,24,-43,13,-82,44,-76,1,-135],[-959110,409644,0,154],[-1029431,411491,349,-1,177,24,852,44,582,-11,917,6,254,-91,195,-51],[-1029948,411444,-237,3,-82,16,-204,78,-569,287,-272,96,-440,126,-184,24,-425,25,-122,-7,-104,39,-163,13,-415,5,-361,27,-235,35],[-1029453,411518,0,-26],[-997472,407306,39,57],[-1020558,410910,-3795,6,-388,10,-384,152,-548,194,-179,73,-253,66],[-1020746,410623,1,94,30,81,21,113],[-963672,414510,-193,3],[-963865,414513,-610,0],[-962345,412629,1339,5],[-960700,412633,-117,-1],[-962072,412630,-84,-1],[-959525,412123,40,0],[-996304,403072,-2158,-1,-286,-14,-565,16,-609,-9,-532,9,-62,-11,-317,-108,-353,-81,-307,-22,-117,-30,-146,-3,-74,-33,-124,-20],[-967469,403089,0,-25],[-967469,403021,1,-1],[-967074,405231,11,-121],[-967063,405110,-9,121],[-967424,403750,-1,48],[-984486,413941,-10,52,-54,57,-201,129,-68,128,-265,271,-292,192,-21,27,-6,1857,-16,314],[-983793,406984,12,48,-1,1880,-3,56,-46,100,-11,492],[-983613,409160,120,49],[-983262,409290,-67,-14,-164,-67],[-982570,408723,-130,-22],[-996304,403072,846,-1,57,10,44,24,29,38,34,171,30,77,47,63,65,55],[-983693,411070,-222,370,-171,122],[-973692,401471,2043,-4,30,13,176,159,233,39,90,25,413,189,58,9,759,-1,74,9,92,30,561,238],[-989392,405060,137,45,1222,523,78,45,714,4],[-989610,405013,218,47],[-991201,404790,1591,223],[-1020558,410910,1612,2,1176,194,267,97,542,72,164,46,170,20,463,-48,210,9,688,-17,190,-43,576,28,369,-45,284,-20,355,42,321,-11,112,12,354,66],[-997441,427347,19,88,-25,98,-52,128,13,146,-8,1136,-20,41,-153,119,-21,38,3,838],[-1033761,412211,-411,71,-755,74,-1751,1,-114,38,-173,9,-290,-25,-344,-72,-236,-17,-215,3,-302,33,-433,6,-58,-9,-85,-31,-98,-69,-455,-186,-505,-117,-547,-61],[-969107,408139,1517,-1],[-966220,408682,39,4],[-967251,408136,0,1],[-974645,417431,-7,652,28,39,157,90,34,84],[-973681,420187,-319,-4],[-974264,420195,-4,-326,40,-70],[-958595,405903,12,205,-8,421],[-974262,423643,0,26],[-974262,423669,-1,718],[-973826,414385,-32,11,-766,473,-25,27,-7,1762,11,773],[-973682,414318,0,69],[-973682,414318,0,69],[-973682,414144,1,42],[-973682,414144,1,42],[-973682,413976,2,171],[-975952,411773,-32,1,1,-28],[-975983,411746,6,20,25,7],[-1007607,402215,725,-207,195,-21,188,16,93,-14,342,-8,241,9,275,89,172,74,270,182,43,15,458,3,485,-9,267,65,529,49,170,49,192,5,673,180,335,73],[-959398,411910,18,-54,-20,-109,11,-292,34,-108,13,-199,59,-176,4,-384],[-959395,411910,18,-55,-20,-108,12,-297,33,-100,7,-175,65,-208,3,-379],[-962532,411251,-1,-255],[-965029,412352,-5,424,18,887,-18,301],[-961410,415446,-1,47,-13,19,-86,43,-102,87,-67,203,-43,75,-196,185,-20,56,-3,206,-64,151,-67,114,-148,199],[-961312,415429,-13,8],[-961394,415437,-15,1],[-961410,415446,1,-8],[-983764,405682,-353,-2],[-986457,405676,-41,1],[-991023,406994,74,1,20,11,325,-4,488,109],[-993804,406648,12,450,-51,76,-4,263,-34,142,6,1272,-13,70,18,1350,18,55,55,79,4,62],[-973680,411920,-2,2044],[-959116,408133,6,1511],[-959110,409644,0,154],[-963491,410445,9,5],[-1020848,428000,1164,1,184,42,150,0,46,9,221,97,134,100,123,58,50,41,31,63,51,307,23,43,36,34,254,157,205,26,50,16,104,75,167,85,82,58,68,22,322,1,227,-16,237,-32,49,7,175,56,99,12,567,-29,631,-20,313,12,374,-28,295,21,336,1,64,15,90,71,107,39,339,62,224,-4,258,-68,36,6,95,45,184,21,312,-87,176,-25,280,-22,275,37,277,-6,397,-31,288,-49,193,10,277,-50,96,4,104,29,130,62,76,52,137,24,160,0,69,-9,587,-178,519,125,330,2,391,-20,147,-32,262,-107,128,-33,120,-74,294,-83,289,-139,217,-71,188,-44,504,-13,37,-10,26,-28,78,-231,25,-22,90,-29,23,-19,99,-162,58,-125,64,-26,285,-1,74,-11,43,-18,29,-33,29,-97,289,-325,36,-20,158,-42,144,-131,137,-39,526,-529,172,-132,476,-188,144,-102,142,-22,74,-23,174,-65,196,-89],[-1029452,411492,-1,26],[-1029452,411492,-1,0],[-963807,424468,-226,24,-317,-2],[-963806,424469,-238,26,-304,-2],[-997386,407760,-133,29],[-997395,407730,6,31],[-965426,414514,57,20,200,198,37,19,52,10,360,0,172,-16,54,-27,36,-44,8,-114],[-964973,414760,283,-1,152,-17,54,-32,26,-36,8,-114],[-964450,414560,-3,-569,28,-59],[-965020,415864,2,15],[-959733,412126,-1081,-1,-137,-10,-256,14,-36,8,-164,126,-98,56,-51,17,-921,2],[-959967,413932,-16,-93,5,-54,16,-25,108,-75,-9,-94,38,-81,0,-70],[-960714,412635,-61,-1],[-959542,412604,16,102,6,284,-46,71],[-987260,400894,-355,0,-51,15,-81,47,-64,11,-1712,-6,0,72,-2268,1],[-996306,402483,-83,3,-122,48,-407,94,-731,143,-118,2,-3,53,-30,48,-5,199],[-967469,403092,4,364,41,76,0,218],[-967999,402199,66,14],[-999015,403511,-7,71,13,254,44,127,4,324,15,44,63,99,13,47,-2,506,-56,239,51,244,259,361,8,135,135,104,31,36,110,245,21,92,-12,301,10,34,50,56,34,15,204,-2,43,11,31,31,16,80,36,36],[-982700,408701,-50,-2,-51,24],[-993668,400019,-11,380,-70,353,71,380,-10,2374],[-1010105,401834,250,86,163,132,118,48,433,221,65,20,996,5,473,-131],[-991330,404776,129,14],[-991794,404706,464,70],[-967070,408136,1036,-2],[-967085,408137,15,-1],[-965163,409226,244,127,282,112],[-1012705,411314,207,48,337,102,221,49,896,73,137,42,64,7,2621,-11,45,-14,93,-86,160,-40],[-1007539,409700,4,-1843,254,-270,50,-133,124,-184,75,-137,138,-132],[-993783,417415,3,196,-17,48,-3,133,1,562,-41,471,0,256,-33,181,9,244,-21,28,-529,455,-118,114,-237,274,-451,449,-28,40],[-974265,420377,-1,531],[-974228,419799,-38,69,2,327],[-982825,409484,74,30,340,203,2282,1381,114,63,115,-1,45,15,25,30,12,67,32,32,3002,1786,802,346],[-1033262,417173,23,69,-3,907,-28,16,-357,-1],[-959003,406726,-50,45,-63,114,-2,957],[-995152,403509,110,55,241,61,42,19,813,711,29,16,39,8,264,3,800,179,1020,145],[-973682,414318,0,69],[-973680,414097,0,50],[-975952,411773,382,4,121,57,59,69,55,16,1626,1],[-973709,411920,28,18],[-959398,411910,18,-54,-20,-109,11,-292,34,-108,13,-199,59,-176,0,-151],[-959280,410821,-3,0],[-966399,410456,1,471,79,108],[-1034896,418152,-385,6,-864,267,-46,31,-139,171,-139,80,-51,48,-56,25,-131,30,-191,1,-35,8,-561,389,-213,83,-249,122,-71,14,-171,2,-552,210,-354,-3],[-1034808,426585,-407,-147,-98,-10,-48,14,-170,121,-160,54,-63,0,-284,-71,-63,-2,-123,44,-197,12,-655,236,-781,4,-43,11,-115,55,-42,7,-793,-1,-199,-21,-246,-51,-363,-11,-333,-92,-257,-43,-278,-83],[-962921,420471,-90,117,-137,126,-120,144,-110,190,-204,162,-119,34,-61,43,-41,96,-72,84,-9,86,-107,174,-33,84,-385,264,-64,91,-42,36,-43,58,-101,44,-62,8,-5,206,-83,95,-28,78,-11,78],[-961457,415195,18,43,29,193],[-961325,415437,-69,0],[-961463,415186,-2,-3],[-985233,400023,45,66,-10,2793,16,24,36,13,636,3,52,19,19,28,0,491,13,43],[-975976,409067,-4,1399],[-973682,409018,-1136,-7,-1146,2,-29,6],[-984426,403503,30,57,-2,629,21,147,21,25,36,12,254,1,33,15,18,27,-6,1264],[-983922,405970,7,83,71,47,12,25,14,229,0,533,25,97],[-983922,405970,7,83,71,47,12,25,14,229,0,533,25,97],[-983922,405970,7,85,67,44,14,21,14,243,-1,520,25,101],[-983925,405681,5,0],[-996764,425501,-96,-5,-113,-31,-103,22,-74,-5,-75,22,-327,-4,-2,1097,-22,42,-70,51,-16,38,10,62,-3,237,24,63,132,148,58,109],[-991213,406994,190,0],[-962220,416831,-9,387,20,630,-15,108,-78,131,-13,48,-2,778,50,293,-3,191,-61,154,-26,157,-31,84,-69,72,-12,96,-55,54,-9,134,-70,78,-188,157,-130,88],[-959136,408133,-5501,-4],[-959116,408133,-20,0],[-1029431,411491,-22,1,1,-46,-496,-2],[-1029431,411491,-21,0],[-964358,424490,8,0],[-964350,424017,-434,-702,-98,-121,-21,-181,35,-97,20,-147],[-997433,407363,30,82,8,285],[-964450,414513,0,47],[-965020,415864,0,-429,48,-92,-1,-580,275,-1,160,-18,46,-25,32,-36,13,-43,-1,-80],[-965034,413964,24,126,33,356,3,308],[-965049,415999,-539,125],[-965023,415973,5,1446],[-962345,412629,2,-726],[-962072,412630,1108,0],[-959395,411910,-25,52,-68,74,-6,70,-40,66,18,66,-17,29],[-959217,412597,-23,-4],[-960177,412596,-190,2,-120,35,-227,2],[-978246,406222,598,37,549,-1,125,44,1658,101,1002,2,38,12,38,39,33,13,521,31],[-964636,403024,-33,-32,-38,-15,-512,-73,-186,-44,-40,-26,-82,-106,-84,-65,-147,-37,-1355,1,-93,31,-626,1,-14,-12,3,-308],[-967469,403089,0,3],[-967469,403064,0,-43],[-967053,404998,7,-284,-30,-36,-76,-24],[-1020555,412359,-310,4,-68,23,-48,39,-64,99,-23,70,-76,124,-92,246,-34,262,-20,32,-32,21,-1521,577,-485,163,-176,3,-37,8,-35,21,-106,115,-28,15,-122,14,-2257,757,-112,45,-56,37,-110,35],[-983262,409290,246,90,96,67,95,37],[-980034,408724,793,0,530,80,127,63,323,2],[-993684,401086,3,11],[-1013429,404103,1111,-303,176,-20,424,-86,342,-136,175,-50],[-1007607,402215,-464,130,-814,4,-121,63,-148,131,-177,115,-950,348,-252,224,-104,34,-136,77,-428,167],[-986577,424718,-2,3053,6,44,55,145,9,115],[-983004,422229,-796,595,-2132,1451,-77,70,-219,113,-123,111,-30,8,-98,-1],[-989392,405060,137,45,1222,523,78,45,714,4],[-967085,408181,-36,70,-2,267,-40,110],[-967077,408181,-41,68,-2,265,-42,116],[-1007628,411385,128,562,18,36,500,286,149,162,259,189,277,422,149,130,364,376,483,387],[-982801,408723,-25,18],[-958595,405903,15,205,-10,423],[-995152,403509,110,55,241,61,42,19,813,711,29,16,39,8,264,3,800,179,1020,145],[-973491,414385,-191,2],[-973681,414186,-1,132],[-973680,414147,-2,-3],[-1006463,402045,-39,86,1,468,8,586,47,132,3,111,-14,69],[-957983,400005,-221,202,-20,42,-2,833,-78,161,-2,120,-17,86,-75,71,-13,29,-2,1066],[-962343,411903,0,-332,-44,-61,-11,-121,-102,-64,-29,-37,-6,-293,-51,-8,-286,-143,-390,-232],[-959280,410820,1,-131],[-1034896,418152,812,-7,204,18,253,1],[-1039104,419636,-328,-2,-373,27,-195,31,-196,72,-128,118,-57,71,-119,65],[-1040500,420018,-26,12],[-975773,403506,5,-1577,26,-220,33,-74,-1,-184,-9,-21,-26,-16,-236,-32,-41,-19,-54,-81,-12,-88,-49,-120,-12,-113,4,-732,40,-107,-15,-101],[-1005656,419786,5,21,25,12,29,-6,13,-23],[-963672,414510,652,4,70,12,78,-12,463,-3,94,-18,26,3,88,59,106,96,118,87,184,107,52,60,130,113,136,155],[-961409,415438,-2,0],[-959967,413938,-1,-6],[-983925,405681,-192,-1],[-983925,405681,5,0],[-986498,405677,-743,0],[-986498,405677,41,-1],[-983005,423354,2164,-1,382,53,209,81,55,10,1851,8],[-991023,406994,74,0,21,11,325,-4,487,110],[-958950,410024,71,75,17,2,0,11,36,0,0,-20,26,-8,22,-49,38,-35,48,-8,23,18],[-959110,409644,0,154],[-974014,428410,55,132,-18,60,4,44],[-1020515,405819,747,-423,90,-24,445,6,2767,-4,34,-32,1,-214,473,-184,534,8,62,-22,25,-42,6,-343,61,-79,28,-73,117,-98,390,-94,853,-61,173,-22,185,-1,95,-14],[-1029431,411491,-21,0,-1,-46,-495,-1],[-964350,424490,-326,5,-193,-12,-596,0],[-967218,424740,844,-2,111,13,101,-19,33,-15,96,-69,142,-148,27,-16,399,-1],[-1034808,426585,115,41,66,75,101,22,70,46,49,18,63,6,130,-15,174,-1,5,131,19,23,251,42,280,166,292,119,729,353,676,263,766,361,257,48,615,1,56,17,208,-18,385,0,223,-41,199,-133,175,-60,443,-208,178,-67,116,-85,53,-57,77,-41,75,-61,68,-95,160,-155],[-997433,407363,32,82,6,285],[-1024709,410869,0,57,-41,2,-375,150,-548,194,-179,73,-253,66],[-964450,414513,0,47],[-965039,415927,16,68],[-965041,415998,-8,1],[-964974,414754,0,595,-48,84,-1,430],[-959614,413400,-24,32,-187,7],[-959485,412123,-40,0],[-959237,412595,20,3],[-962983,412938,-175,80,-160,156,-184,145],[-962925,412710,6,-88],[-962901,412328,-16,2,2,18],[-1020518,400645,261,-64,495,-220,60,-43,144,-156,64,-23,144,0,70,14,260,22,748,101,309,-38,388,85,163,-32,149,-8,340,25,633,-93,863,3,-3,313,29,30,234,150,407,132,980,374,189,37,339,3],[-1001954,402765,124,20,74,33,146,3,117,30,307,22,353,81,317,108,62,11,532,-9,609,9,565,-16,286,14,2158,1],[-967152,404654,72,21,35,36,-8,287],[-983842,409560,10,-491,46,-107,4,-154,-2,-1779,-12,-45],[-983474,408873,-308,7],[-991791,401034,-1461,4,-79,23,-81,-38,-68,14,-214,-1,16,85,2,196],[-983614,410461,-22,51,3,445,-60,113],[-983693,411070,57,-111,7,-152,-9,-290,21,-56],[-991201,404790,-129,-14],[-1017492,411635,-334,0,-54,10,-209,148,-105,89,-69,28,-382,14,-743,-2,-35,18,-114,116,-46,12,-180,1,-39,10,-468,271,-43,9,-242,0],[-1017552,411188,54,15,319,46],[-967674,408795,-133,13,-135,63,-42,9,-115,-14,-1006,-1],[-967249,408145,79,115,95,70],[-967251,408136,-339,2],[-967162,408630,-32,70,-39,25,-229,65,-212,5],[-967061,408376,2,1],[-966181,408686,1018,540],[-967061,408376,2,0],[-1007862,411482,-62,2],[-1007539,409700,-1,119],[-1007540,409819,1,-119],[-1005301,413935,261,208,24,38,-1,1199,18,56,0,86,30,245,98,157,10,36,-68,207,-83,163,-4,130,-32,177,-109,302,3,49,54,162,9,162,-9,49,-39,39],[-974228,419799,1,-267,-34,-65,-4,-748,-22,-39,-96,-73,-24,-33,-6,-196,-20,-82],[-974265,420258,0,110],[-956517,403992,-47,-24,-36,-39,-38,-10,-341,9,-3067,-2,-42,-23,-6,-87,-38,-32,-530,-2],[-958590,406532,-163,7,-58,16,-140,79,-12,53,-40,39],[-974262,423669,0,-26],[-978281,423505,2122,6,543,145,1339,5],[-973491,414385,967,2],[-973681,414186,-1,132],[-973682,414318,0,69],[-973680,414147,-2,-3],[-955959,400003,1,390,-58,107,-1,244],[-992454,425940,-1033,1,-650,-145,-1490,-1,-614,-178,-241,-55,-126,-55,-156,-6],[-971215,406984,-9,-399,-17,-26,-32,-13,-1574,3,-837,-49],[-959395,411910,18,-55,-20,-108,12,-297,33,-100,10,-189,26,-105,34,-75,2,-160],[-959280,410821,334,-39,38,-16,50,-46,64,-35],[-959280,410820,-3,0],[-959280,410821,0,-1],[-1027734,427280,67,-60,194,-112,87,-72,187,-113,210,-91,174,-25,299,74,288,43,90,36,224,59,1149,160,230,3,152,48,369,52,436,256,807,348,181,100,433,13,1309,1],[-978209,401473,1265,-4,173,29,157,8,164,-36,2021,1,63,-6,93,-26,120,-7,119,38,342,1],[-961325,415437,-69,0],[-961312,415429,0,-83,29,-40,156,-75,217,-88,189,-38,41,-16,410,-365,11,-25,-4,-200,15,-43,272,-240,36,-43,-34,-136,15,-51,-8,-48],[-961394,415437,-17,1],[-961325,415437,29,0],[-961475,415173,10,10],[-985466,417405,-13,2446,-18,28,-86,64,-853,603,-16,31,-1,240,-50,69],[-976158,408860,-31,8,-248,2,-1824,-1],[-982783,405823,-931,2,-26,-18,1,-102,-25,-23],[-983925,405755,3,215],[-964637,409465,115,52,521,520,132,116],[-959118,407842,8,1802],[-959110,409798,16,226],[-1029451,411446,-1,45],[-993793,410467,8,1196,18,580,-10,31,-83,111,-2,235,10,33,62,75,-36,66,70,-24,4,79,-25,107,-82,109,3,130,-33,66,-21,269,11,221,35,76,5,66,-11,262,15,847,-26,94,-2,58,26,88,2,485,151,198,27,117,20,332,1,301,-8,225,-28,58,-13,67,-69,96,-9,294],[-964348,424493,-317,5,-207,-13,-593,-2],[-964131,424809,-41,-8,-87,-68,-11,-126,-61,-63,-26,-51,15,-252,32,-171,-6,-21,-34,-32],[-964358,424490,16,-249,32,-171,-6,-21,-34,-32],[-964358,424490,-6,-31,21,-226,30,-164,-37,-52],[-964350,424017,-434,-702,-98,-121,-21,-181,35,-97,20,-147],[-964136,424880,5,-69],[-997472,407306,-39,-15],[-967080,417424,18,-173,-32,-137,6,-51,24,-44,228,-237,202,-160,357,-254],[-964450,414560,-3,-569,28,-59],[-964422,413932,-28,56,2,572],[-964448,414560,0,-47],[-965023,415863,-16,60,16,50],[-965023,415973,3,-538,48,-92,-2,-589],[-962901,412328,194,-25,130,34,100,1],[-959533,412267,-21,26,17,81,0,207],[-960817,412632,-147,-2],[-964422,413932,52,-53,353,-288,70,-41,240,-102,106,-58,283,-216,160,-156,208,-94,12,-19,15,-190],[-962919,412622,13,50,-17,43],[-966548,400013,26,52,2,757,-16,35,-176,196,-9,294,-32,31,-49,16,-628,0,-37,22,12,1062,-13,102,-1,441],[-967424,403750,-3,-222,-41,-73,-1,-363],[-967053,404998,-10,112],[-969163,402177,85,16,1079,6],[-983796,406984,12,45,2,1851],[-983740,409156,-68,-7,-105,-45,116,49,109,7,47,-8,28,8,-15,-7,-112,3],[-983336,408871,421,-6,37,-24,29,-75,23,-25],[-996304,403072,846,-1,57,10,44,24,29,38,34,171,30,77,47,63,65,55],[-993692,401048,6,25],[-993679,401108,2,74],[-1010105,401834,-51,-15],[-983005,423354,-1574,6,-1353,915,-77,70,-219,113,-137,116,-443,1,-701,85,-74,24,-153,84,-84,21,-720,2,-215,30,-400,146,-547,316,-8,68,-15,14,-136,7,-365,157,-220,77,-122,65,-163,33,-278,96,-310,139,-1135,1],[-964636,403024,60,123,287,239,485,264,60,20,78,4,261,-38,929,-1,110,35,197,2,77,26,105,10,0,73,1325,1],[-989610,405013,218,47],[-989610,405013,218,47],[-991201,404790,1591,223],[-1036573,412172,254,27],[-967083,405357,-16,211,55,180],[-967563,408177,23,-61,42,-64,103,-46,25,-82,96,-76,7,-191,46,-93,16,-92,85,-191,61,-251,12,-111,-9,-804,12,-367],[-967059,408377,31,6,77,44,251,4,275,151,85,97,58,15,62,-12],[-967159,408623,-3,7],[-967085,408137,15,0],[-967251,408136,1,1],[-967250,408137,-1,0],[-966436,408967,0,616,35,873],[-1007628,411385,-5,-20,5,20],[-1007540,409819,0,619],[-974432,418298,-39,-92,-150,-83,-28,-39,7,-653],[-974265,420258,-3,650],[-974196,420182,196,1],[-1033257,417166,-5,7],[-958562,405077,-25,33,-1,120],[-959003,406726,37,-30,30,-64,34,-28,112,-55,152,-16],[-993688,403506,-14,299,4,400,-16,27,-74,53,-11,41,8,345,-17,750,15,711,-14,293,3,223],[-974266,420908,2,195],[-974268,420908,4,195],[-974642,417431,-12,-785,6,-1746,24,-30,798,-485],[-972524,414385,-967,0],[-973681,414186,1,-39],[-1007607,402215,725,-207,195,-21,188,16,93,-14,342,-8,241,9,275,89,172,74,270,182,43,15,458,3,485,-9,267,65,529,49,170,49,192,5,673,180,335,73],[-956017,400744,-36,96,-5,575,-11,22,-24,15,-2190,4,-36,6,-26,16],[-955959,400003,1,393,-55,90,-4,101,1604,-9,30,-8,64,-41,77,-12,37,8],[-966321,411038,-80,-107,0,-475],[-1034896,418152,-394,10,-860,267,-36,24,-144,176,-136,77,-55,51,-59,25,-129,29,-190,1,-34,9,-564,391,-201,77,-258,126,-66,13,-175,1,-549,211,-358,-4],[-1005584,419790,83,17,138,8,-43,210,5,201,-15,148,6,495],[-1005139,417400,-87,72,-19,28,5,223,-125,128,-13,26,36,187,-4,47,-214,433,-17,56,-37,342,10,129,107,230,-105,364,18,125],[-964631,420170,2,910,-78,191,-53,80,-10,35,-7,363,60,225,-9,544,-83,95,-28,78,-11,78],[-961325,415437,29,0],[-959967,413932,0,6],[-984117,405680,353,2],[-983925,405681,0,74],[-986509,428075,-11,175,24,201,-10,35,-47,41,-303,92,-126,65,-30,25,3,118,67,77,13,34,-3,680,-36,52,-247,153,-33,62,-3,99],[-990116,407111,1390,314,1441,396,67,36],[-959087,410085,0,138,-44,74,-15,87,-123,158,-8,46],[-1029451,411446,0,-116,-36,-121,-5,-107,3,109,36,117,1,118],[-1029452,411491,0,1],[-1029431,411491,-21,1],[-972524,414387,239,-1,42,7,43,24,96,96,40,17,899,-3,198,14,33,14,80,95,43,17,1752,5],[-963807,424468,-226,24,-317,-2],[-964350,424017,-434,-702,-98,-121,-21,-181,35,-97,20,-147],[-964131,424809,0,2],[-997519,407789,-610,134,-1826,687,-894,319,-679,295],[-1001639,409274,111,-50,-111,50],[-997511,407291,-303,3,-39,-14,-21,-31,-1,-196,-26,-52],[-997511,407291,39,15],[-1022330,410024,733,401,283,71,292,24,276,101],[-967218,424740,-431,11,-232,-12,-116,-21,-246,5,-128,-43,-60,-10,-1726,1],[-965426,414514,-752,2,-80,11,-653,33,-71,30,-532,6,-201,13,-39,10,-157,-3,-184,19,-126,-15,-180,4,-98,41,-560,5],[-964448,414560,0,-47],[-965048,415964,19,16,-20,19],[-969059,414672,479,-3],[-959240,412593,-47,-7,-285,2,-7,9],[-959532,412264,13,-27,-18,-62,41,-69,4,-68,70,-77,24,-51],[-962925,412710,-13,188,-14,24,-209,96,-174,168,-274,207,-136,71,-189,77,-86,50,-331,269,-74,72],[-963503,413317,168,-131,160,-158,162,-82],[-962915,412348,14,-20],[-975958,406987,2,-1341,77,-156,13,-137,24,-102,-4,-48,-74,-77,-28,-89,-11,-130,-1,-714,45,-73,104,-23,38,-35,2,-556],[-967469,403064,0,25],[-967152,404654,-184,-1,-60,-26,-23,-29,-6,-800],[-967933,402213,47,18,28,24,15,67],[-983596,409680,-1,-77,-191,-3,-38,-16,-16,-24],[-983493,409209,7,-9,224,90],[-983596,409680,2,716,-23,65],[-980042,408724,-696,-4,-581,10,-1251,-7],[-993691,401327,-958,4,-402,412,-284,203,-80,85,-224,147,-248,123,-55,39,-74,25,-242,120,-11,-7,-37,5],[-1010156,401819,51,15],[-986503,420886,-12,45,-2,3388,39,73,0,152,-1,32,-97,0,-1,120],[-989610,405013,218,47],[-991794,404706,464,70],[-1017179,411249,-13,62,-12,-1,-6,28,5,298,-287,-1],[-1036308,412198,-270,-29],[-967070,408137,1036,-3],[-967565,408176,141,187,234,235,58,44,157,86,138,126,182,111,219,5],[-967059,408376,31,6,79,44,250,4,273,149,86,99,54,14,66,-10],[-965163,409226,-1018,-540],[-967075,408330,14,46],[-967075,408330,16,46],[-1007540,410438,-12,123,-111,300,20,142,3,333,12,49],[-974704,420325,123,-2,63,-16,192,-122,130,-3],[-1029832,414385,-14,1300,9,330,-450,245,-214,7,-55,17,-435,352,5,104,37,64,34,31,-261,217,-11,296,-12,45,-76,90,-262,379,-26,44,-8,43,60,156,177,265,72,128,191,240,212,148,96,110,163,136,495,350,281,170,210,206,48,105,43,55],[-958413,402615,-1,830,27,70,0,268],[-974277,423661,40,0],[-973684,413964,2,180],[-973682,413964,0,12],[-959283,410820,2,-133],[-958795,410683,-145,96,-340,41],[-959283,410820,-19,0],[-963869,410153,119,71,51,72,208,149],[-966299,411181,-18,550,-21,112,-1,133,-35,138,3,148,22,33,100,53,289,-2],[-965029,412342,0,10,0,-10],[-961296,415437,132,4,126,59,78,10],[-983796,406984,-25,-101,1,-520,-14,-243,-14,-21,-67,-44,-7,-85],[-978341,420491,-654,156,-616,58,-90,55,-26,36,1,39,45,87,-15,42,-30,18,-165,54,-109,5,-56,21,-165,166,-63,35,-2,75,-13,15,-139,7,-118,75,-338,149,-254,60,-333,96,-50,-3,-93,-48,-192,5,-923,344,-265,191],[-965018,417419,8,68,194,529,116,189,60,55,12,26,-3,1884],[-959110,409798,23,287],[-959110,409644,0,154],[-974074,427307,9,752,48,266,3,85],[-974074,427307,-3,-38],[-974077,427269,3,38],[-974263,424387,-2,1574,13,406,-11,127,1,396,14,28,180,139,-9,212],[-973676,423783,200,62,237,20,163,30,357,110,141,54,304,63,158,13,188,29,135,42,395,33,407,1,30,27,3,104,21,80,-2,175,29,36,43,10,710,-1],[-1029453,411518,-24,76,-189,227,-70,437,8,1754,-17,98,-63,45,-23,35,-1,195],[-1029431,411491,349,-1,177,24,852,44,582,-11,917,6,254,-91,195,-51],[-1029452,411446,-1,46],[-969640,414670,1,1],[-967080,417424,-37,322,16,208,4,361,-12,31,3,248,-22,44,-502,372,-887,490,-255,111,-326,237,-202,110,-118,75,-100,80,-171,72,-507,0],[-963806,424469,-238,26,-304,-2],[-964257,424739,84,63,42,8,-41,-9,-87,-68,-11,-126,-61,-63,-26,-51,15,-252,32,-171,-6,-21,-34,-32,37,52,-30,164,-21,243,25,63,67,70,3,108,12,22],[-964348,424493,-13,0],[-964131,424809,-4,71],[-994267,407242,-1840,234,-1279,284],[-997386,407760,-133,29],[-964422,413932,-28,56,2,572],[-964974,414763,0,586,-48,84,-1,458,-12,29,-41,20,-235,5,-143,41,-313,174,-140,36,-214,84,-156,88],[-965023,415863,0,36,-15,24],[-959733,412126,-1122,0,-97,-9,-256,13,-43,13,-159,123,-98,55,-50,16,-919,1],[-959825,413439,1,62,-40,91,9,92,-106,75,-17,23,-6,60,16,90],[-959532,412264,-24,29,17,91,-3,220],[-959237,412595,-342,2],[-959537,412581,17,65,4,355,-50,60],[-962345,412628,189,1],[-960177,412596,-188,0,-120,36,-215,1],[-959566,413061,0,165,-48,174],[-959525,412123,-208,3],[-959614,413400,-23,32,-188,8],[-959825,413440,0,-1],[-975773,403506,-2,553,-36,36,-104,22,-48,77,1,720,13,131,30,87,70,70,5,50,-25,106,-12,129,-77,158,-3,1342],[-1006457,403497,-31,1172,2,134,31,130,-49,255,31,216,149,188,24,58,1,479,-23,268,-26,83,-53,73,-493,448],[-998906,400017,-16,871,-29,580,4,140,27,155,0,303,-11,275,-50,140,1,826,-35,204],[-967425,403798,8,800,23,29,60,25,182,2],[-967999,402199,66,14],[-983793,406984,12,48,-1,1848],[-983336,408871,-138,2],[-991201,404790,-129,-14],[-967044,405748,-15,357,10,798,-13,127,-59,247,-87,196,-15,89,-46,93,-8,193,-95,75,-24,81,-104,47,-42,63,-23,62],[-967074,405231,-9,126],[-967050,406953,14,-34,49,-20,117,11,171,2,216,-14,258,13,324,45,304,161],[-967250,408137,1,8],[-967251,408137,2,8],[-967085,408137,0,44],[-967077,408181,7,-44],[-967070,408137,0,-1],[-966399,410456,-35,-877,0,-612],[-1007347,411427,43,-29,39,-79,327,34,44,-4,482,-219,883,-264,52,-26,101,-2,54,-26,856,-258,595,-199,49,-25,386,-293,55,-24,192,-22,190,-119,279,-134,478,-206],[-1007540,410438,-11,130,-110,287,21,146,12,225,-1,102,-10,9,11,48],[-974432,418298,-1,-2],[-974264,420195,-1,63],[-974000,420183,319,2],[-974228,419799,3,-269,-33,-62,-5,-749,-19,-37,-103,-80,-20,-29,-5,-185,-22,-90],[-1033257,417166,263,-66,489,-229,416,-153,52,-12,1041,-1,22,60,59,70,132,-79,782,-347,1412,-440,115,-12,79,-48,1055,-332,90,-43,171,-112,204,-113,163,-80,149,-48,149,-76,47,-36],[-958388,404002,-8,923,-21,58,-78,40,-68,53],[-982737,400894,2058,2,8,581,2462,-4],[-958588,405230,-7,673],[-974264,421103,2,2540],[-974237,423661,199,3,198,55,73,42,91,22],[-974237,423661,-40,0],[-975982,413436,1532,653,50,8,718,0,0,47],[-973682,414387,-144,-2],[-973681,414186,1,-39],[-1005670,400019,-39,51,-23,480,-314,353,-10,167,-58,63,-7,123,-37,55,-17,67,-41,64,9,391,29,69,1,82,-250,7,-18,4,-18,50],[-1006447,401996,-16,49],[-956017,400744,0,-107],[-996764,425501,156,6,126,55,241,55,594,175,269,3,-17,-182,4,-1266,-17,-469,43,-441,40,-179,-28,-260,86,-348,7,-1728,12,-56],[-959283,410821,-19,0],[-959283,410821,0,-1],[-965029,412342,-863,4],[-966296,411181,-18,541,-21,120,-3,135,-35,138,4,149,21,30,100,53,220,0],[-965932,412346,-28,0],[-973682,409018,2517,-2,125,52,116,0,57,-42,35,-11,830,-3,33,-16,31,-55,25,-20,235,-52,573,-4],[-973681,420187,1603,-1],[-961411,415438,1,8],[-961410,415431,-1,7,17,-1],[-961475,415173,18,22],[-961463,415186,6,9],[-982737,400894,-3255,-4,-107,3,-109,25,-72,5,-181,-31,-799,2],[-975976,409067,-39,-77,-204,-189,-14,-53,36,-67,10,-65,42,-69,144,-71,21,-34,6,-909,-11,-27,-59,-52,-5,-46,75,-111,24,-137,-8,-173],[-976158,408860,165,159],[-984117,405680,-2340,-4],[-1029523,420018,367,424,163,255,13,170,-3,184,-4,95,-15,36,-617,754,-86,44,-23,32,34,82,-36,64,-21,82,6,1735,13,72,-18,147,60,187],[-994267,407242,1911,-245,840,-3,69,-10,176,10],[-973975,428646,-3,-48,18,-53,-54,-135],[-1005410,420869,0,99,28,199,8,288,20,107,81,265,-26,179,17,194,-18,67,-64,80,21,219,-24,146,3,250,70,287,-159,435,62,382,-14,285,-41,240,88,553,-7,646,-24,167,24,157,2,1683,17,56,33,39,271,181,-40,104,-99,162,-23,19,-90,29,-25,22,-84,243,-41,24,-61,2,-2,85,-74,-1,-23,7,-44,81,-56,40,-31,50,2,1046],[-1029452,411446,1,0],[-982783,405823,3758,4,40,11,104,62,77,31,135,37,115,9,17,22,1,99,61,72,85,40,144,12],[-972524,414385,278,5,44,23,102,100,38,15,916,-3,179,14,35,14,79,95,41,17,1173,6],[-969059,414670,-580,1],[-964350,424017,37,52,-30,164,-19,257,23,49,67,70,10,123,86,68,45,11],[-1029690,424381,2,299,18,163,-29,219,9,349,-18,123,29,109,-19,268,3,648,-87,160,-57,78,-102,62,-75,69,-26,57,-9,77,-57,93,-2,172,40,122,1,113,-23,217,-88,232,1,272,-428,1,-42,13,-18,18,5,920,-27,56,-545,309,-164,58,-193,45,-308,117,-70,34,-123,85,-150,70],[-1023802,410024,-432,624,-105,87,-108,64,-147,58,-115,12],[-965426,414514,52,19,201,200,43,21,46,8,386,0,160,-18,46,-25,32,-36,13,-43,-1,-80],[-966277,416368,158,-86,219,-85,136,-37,308,-171,153,-43,244,-9,35,-29,4,-44],[-959262,412114,-62,15,-161,-6],[-959579,412597,-598,-1],[-960775,412634,-231,0],[-962919,412622,4,-274],[-967468,403020,-1,44],[-967468,403020,1,-101],[-983336,408871,-138,2],[-983592,409571,-4,109],[-983596,409680,4,721,-22,60],[-982700,408701,130,22],[-1010156,401819,-100,-27,-331,-28,-716,-1,-104,-11,-212,-143,-505,-114,-98,-16,-127,0,-68,-31,-453,-155,-301,-35,-81,-1],[-984149,411582,-44,13,-25,24,-14,95,-29,67,-119,190,-135,113,19,754,-7,165,18,429,-1,509],[-991330,404776,129,14],[-1017492,411635,-18,-234,-48,-167,2,-31],[-1017151,411152,12,64,-40,33],[-967072,405231,-11,126],[-967048,406929,30,-24,36,-8,92,11,171,2,255,-14,254,14,311,44,294,147,60,16],[-964637,408129,-1397,5],[-967564,408174,141,188,233,234,61,45,154,84,140,127,178,109,223,6],[-967163,408628,-33,71,-40,25,-221,63,-217,8],[-967161,408622,-2,6],[-967251,408137,-339,1],[-967059,408377,0,-1],[-1007924,411484,62,-2],[-1007628,411385,18,78,-116,15,-136,4],[-974704,420325,-993,-4,-215,-67,-1001,-3,-44,10,-54,43,-42,16,-501,4,-787,167],[-974704,420325,121,0,73,-18,185,-120,129,-5],[-1033262,417173,5,-7],[-975980,410466,-3,1280],[-973684,413964,2,-582],[-973680,411920,-29,0],[-995391,425759,0,3],[-963482,410450,49,27,171,135],[-972078,420186,1882,-1],[-973681,420185,1603,1],[-976117,400021,15,96,-40,105,9,856,47,115,15,95,53,76,39,16,229,31,30,15,12,26,1,184,-34,77,-24,210,-6,1583],[-961325,415437,13,0,0,-8],[-961410,415431,16,6],[-961465,415183,2,3],[-975961,406987,9,173,-24,139,-68,86,-7,30,6,42,57,49,12,26,-7,916,-24,30,-141,70,-41,68,-9,62,-37,68,16,56,202,186,41,79],[-975993,409019,-165,-159]],"labels":[["I129",-96.4092,42.4496],["I180",-96.7119,40.8369],["I480",-95.9253,41.2595],["I680",-96.07,41.3193],["I76",-102.166,41.0205],["I80",-102.4784,41.0823],["I80",-99.8807,40.8002],["I80",-96.6962,40.8736],["US136",-98.7657,40.0905],["US136",-96.6222,40.2625],["US138",-102.1213,41.0502],["US159",-95.5603,40.0583],["US183",-99.3852,41.0326],["US183",-99.5394,42.5233],["US20",-102.7244,42.695],["US20",-100.1764,42.6116],["US20",-97.6208,42.3511],["US26",-103.1023,41.6704],["US275",-96.7108,41.842],["US281",-98.382,40.6381],["US281",-98.6451,42.0749],["US283",-99.8893,40.5399],["US30",-102.4395,41.0916],["US30",-99.2601,40.7028],["US30",-97.0513,41.4666],["US34",-100.0333,40.3071],["US34",-96.7647,40.8796],["US385",-103.0573,41.9149],["US6",-100.4547,40.2351],["US6",-96.6705,40.8428],["US73",-95.8341,40.1475],["US75",-95.9523,41.263],["US77",-96.6399,41.0436],["US81",-97.368,41.2583],["US83",-100.7246,40.7486],["US83",-100.5368,41.9839]]};
+/* Logic of the overview, map and classify pages (dashboard_export.PAGES; the label page has label.js).
+   Each page's <html data-page> says what start() sets up: the classify page needs no data bundle. */
+"use strict";
+const PAGE = document.documentElement.dataset.page;   // "overview" | "map" | "classify"
+const state = { summary: null, series: null, seriesRequest: null, selectedCameraId: null };
+const svgNamespace = "http://www.w3.org/2000/svg";
+const tooltipElement = document.getElementById("tooltip");
+
+/* ------------------------------------------------------------ helpers */
+function element(tagName, attributes = {}, children = []) {
+  const created = document.createElement(tagName);
+  for (const [name, value] of Object.entries(attributes)) {
+    if (name === "text") created.textContent = value;
+    else if (name === "style") created.style.cssText = value;
+    else if (value !== null && value !== undefined) created.setAttribute(name, value);
+  }
+  for (const child of [].concat(children)) if (child !== null && child !== undefined) created.append(child);
+  return created;
+}
+/* Show the first `initialCount` children of `itemsContainer`; a "Show more" button placed
+   after `anchor` reveals `stepCount` more at a time and disappears when all are shown. */
+function limitWithShowMore(itemsContainer, anchor, { initialCount, stepCount = initialCount, noun }) {
+  anchor.nextElementSibling?.classList.contains("more-row") && anchor.nextElementSibling.remove();
+  const items = [...itemsContainer.children];
+  if (items.length <= initialCount) return;
+  let shownCount = initialCount;
+  const button = element("button", { class: "button", type: "button" });
+  const row = element("div", { class: "more-row" }, button);
+  const update = () => {
+    items.forEach((item, index) => { item.hidden = index >= shownCount; });
+    const remaining = items.length - shownCount;
+    button.textContent = `Show ${formatNumber(Math.min(stepCount, remaining))} more ${noun} (${formatNumber(remaining)} not shown)`;
+    if (remaining <= 0) row.remove();
+  };
+  button.addEventListener("click", () => { shownCount += stepCount; update(); });
+  anchor.after(row);
+  update();
+}
+
+function svgElement(tagName, attributes = {}) {
+  const created = document.createElementNS(svgNamespace, tagName);
+  for (const [name, value] of Object.entries(attributes)) if (value !== null && value !== undefined) created.setAttribute(name, value);
+  return created;
+}
+
+function versioned(fileName) { return `${fileName}?v=${encodeURIComponent(state.summary ? state.summary.generated_at_utc : "")}`; }
+function showTooltip(event, text) {
+  tooltipElement.textContent = text;
+  tooltipElement.hidden = false;
+  const offset = 14;
+  const width = tooltipElement.offsetWidth, height = tooltipElement.offsetHeight;
+  let left = event.clientX + offset, top = event.clientY + offset;
+  if (left + width > window.innerWidth - 8) left = event.clientX - width - offset;
+  if (top + height > window.innerHeight - 8) top = event.clientY - height - offset;
+  tooltipElement.style.left = `${left}px`;
+  tooltipElement.style.top = `${top}px`;
+}
+function hideTooltip() { tooltipElement.hidden = true; }
+
+/* sprite: the latest frame of each camera lives in a tile of a thumbnail sheet */
+function applyThumbnail(target, camera) {
+  const tile = state.summary.thumbnail_tile;
+  const sheetCameraCount = Math.min(tile.tiles_per_sheet, state.summary.cameras.length - camera.thumbnail_sheet * tile.tiles_per_sheet);
+  const rowCount = Math.ceil(sheetCameraCount / tile.tiles_per_row);
+  const column = camera.thumbnail_position % tile.tiles_per_row;
+  const row = Math.floor(camera.thumbnail_position / tile.tiles_per_row);
+  const fileName = `thumbnails_${String(camera.thumbnail_sheet).padStart(2, "0")}.jpg`;
+  target.style.backgroundImage = camera.latest_captured_at_utc ? `url("${versioned(fileName)}")` : "none";
+  target.style.backgroundSize = `${tile.tiles_per_row * 100}% ${rowCount * 100}%`;
+  target.style.backgroundPosition = `${tile.tiles_per_row > 1 ? column / (tile.tiles_per_row - 1) * 100 : 0}% ${rowCount > 1 ? row / (rowCount - 1) * 100 : 0}%`;
+  target.setAttribute("role", "img");
+  target.setAttribute("aria-label", `Latest frame from ${camera.camera_name}`);
+}
+
+/* ------------------------------------------------------------ charts */
+
+function lineChart(container, { points, height = 90, color = "var(--series)", yDomain = null, formatValue, formatX, showDots = true, stepped = false }) {
+  const width = 420, left = 40, right = 8, top = 8, bottom = 18;
+  const valid = points.filter(point => point.y !== null && point.y !== undefined);
+  if (!valid.length) { container.replaceChildren(element("div", { class: "empty", text: "No data yet" })); return; }
+  const xMinimum = Math.min(...points.map(point => point.x)), xMaximum = Math.max(...points.map(point => point.x), xMinimum + 1);
+  let [yMinimum, yMaximum] = yDomain || [Math.min(...valid.map(point => point.y)), Math.max(...valid.map(point => point.y))];
+  if (yMinimum === yMaximum) { yMinimum -= 1; yMaximum += 1; }
+  const plotWidth = width - left - right, plotHeight = height - top - bottom;
+  const xFor = x => left + (x - xMinimum) / (xMaximum - xMinimum) * plotWidth;
+  const yFor = y => top + plotHeight - (y - yMinimum) / (yMaximum - yMinimum) * plotHeight;
+  const svg = svgElement("svg", { viewBox: `0 0 ${width} ${height}`, class: "chart", role: "img", "aria-label": "Line chart" });
+  [yMinimum, yMaximum].forEach(value => {
+    svg.append(svgElement("line", { x1: left, x2: width - right, y1: yFor(value), y2: yFor(value), class: "grid-line" }));
+    const label = svgElement("text", { x: left - 5, y: yFor(value) + 4, "text-anchor": "end" }); label.textContent = formatValue(value); svg.append(label);
+  });
+  [xMinimum, xMaximum].forEach((value, index) => {
+    const label = svgElement("text", { x: xFor(value), y: height - 3, "text-anchor": index ? "end" : "start" }); label.textContent = formatX(value); svg.append(label);
+  });
+  let path = "";
+  valid.forEach((point, index) => {
+    const x = xFor(point.x), y = yFor(point.y);
+    if (!index) path += `M${x},${y}`;
+    else if (stepped) path += `H${x}V${y}`;
+    else path += `L${x},${y}`;
+  });
+  svg.append(svgElement("path", { d: path, fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round" }));
+  if (showDots && valid.length < 150) valid.forEach(point => svg.append(svgElement("circle", { cx: xFor(point.x), cy: yFor(point.y), r: 2.2, fill: color })));
+  const last = valid[valid.length - 1];
+  svg.append(svgElement("circle", { cx: xFor(last.x), cy: yFor(last.y), r: 4, fill: color, stroke: "var(--surface)", "stroke-width": 2 }));
+  const cursor = svgElement("line", { y1: top, y2: top + plotHeight, stroke: "var(--faint)", "stroke-width": 1, visibility: "hidden" });
+  svg.append(cursor);
+  const hitArea = svgElement("rect", { x: left, y: top, width: plotWidth, height: plotHeight, fill: "transparent" });
+  hitArea.addEventListener("mousemove", event => {
+    const bounds = svg.getBoundingClientRect();
+    const xValue = xMinimum + ((event.clientX - bounds.left) / bounds.width * width - left) / plotWidth * (xMaximum - xMinimum);
+    const nearest = valid.reduce((best, point) => Math.abs(point.x - xValue) < Math.abs(best.x - xValue) ? point : best, valid[0]);
+    cursor.setAttribute("x1", xFor(nearest.x)); cursor.setAttribute("x2", xFor(nearest.x)); cursor.setAttribute("visibility", "visible");
+    showTooltip(event, `${formatX(nearest.x)}  ${formatValue(nearest.y)}`);
+  });
+  hitArea.addEventListener("mouseleave", () => { cursor.setAttribute("visibility", "hidden"); hideTooltip(); });
+  svg.append(hitArea);
+  container.replaceChildren(svg);
+}
+
+/* ------------------------------------------------------------ status + overview */
+const STALE_MINUTES = 60;      // the bundle is published every 15 minutes
+function renderStatus() {
+  const generated = state.summary.generated_at_utc, label = document.getElementById("updated-label");
+  const isStale = Date.now() - parseUtc(generated).getTime() > STALE_MINUTES * 60000;
+  // The site is published right after each capture sweep (:00 :15 :30 :45): say the sweep's time.
+  const sweep = new Date(Math.floor(parseUtc(generated).getTime() / 900000) * 900000).toISOString();
+  label.textContent = isStale ? `Latest data is from ${formatLocalTime(sweep)}, ${formatAge(sweep)}.` : `Updated ${formatLocalTime(sweep)}`;
+  label.classList.toggle("is-stale", isStale);
+}
+
+/* The overview page's figures: what has been collected so far and how often the model is right. */
+function renderOverviewFigures() {
+  const totals = state.summary.totals || {};
+  const figures = [
+    ["Cameras collected", formatNumber(totals.active_camera_count)],
+    ["Frames saved", formatNumber(totals.saved_frame_count)],
+    ["Weather stations", formatNumber(totals.weather_station_count)],
+    ["Weather reports", formatNumber(totals.weather_observation_count)],
+  ];
+  document.getElementById("overview-figures").replaceChildren(...figures.map(([label, value]) =>
+    element("div", { class: "figure" }, [element("div", { class: "figure-value", text: value }), element("div", { class: "figure-label", text: label })])));
+  fetch(versioned(CLASSIFIER_HEADS_URL)).then(response => response.ok ? response.json() : null).then(heads => {
+    const evaluation = heads && heads.evaluation;
+    if (evaluation && Object.keys(HEAD_NAMES).some(name => evaluation[name])) renderModelEvaluation(evaluation);
+  }).catch(() => { /* the model section is optional */ });
+}
+
+/* ------------------------------------------------------------ model evaluation (overview) */
+/* Everything here comes from the held-out confusion table in pavement_heads.json (model/study_all_frames.py
+   through export_browser_model.py): matrix[labeled][answered] counts Nebraska and Iowa frames from cameras the
+   model never saw in training, by day and at night (an older model: with and without the dry baseline). */
+const WINTER_CONDITIONS = ["snow", "compacted_snow", "slush", "ice", "drifted_snow"];
+/* Why the scores count fewer frames than the team labeled. Update with each retrained model. */
+const TRAINING_NOTE = "The model learns from the 3,159 of our team's 4,114 labeled images (Roboflow v6) that show a road condition: " +
+  "2,074 from Nebraska and Iowa and 1,085 from Montreal's city cameras. Unsure and unusable images are left out. " +
+  "These scores cover only the Nebraska and Iowa highway cameras, which are like the ones this site reads.";
+const HEAD_NAMES = { daytime: "Daytime", night: "At night", paired: "With dry baseline", frame_only: "Frame only" };
+function confusionFigures(confusion) {
+  const { classes, matrix } = confusion;
+  const rowTotal = row => matrix[row].reduce((sum, count) => sum + count, 0);
+  const columnTotal = column => matrix.reduce((sum, row) => sum + row[column], 0);
+  const total = matrix.reduce((sum, row, index) => sum + rowTotal(index), 0);
+  const right = classes.reduce((sum, _, index) => sum + matrix[index][index], 0);
+  const winter = classes.map((label, index) => WINTER_CONDITIONS.includes(label) ? index : -1).filter(index => index >= 0);
+  const clear = classes.map((_, index) => index).filter(index => !winter.includes(index));
+  const block = (rows, columns) => rows.reduce((sum, row) => sum + columns.reduce((inner, column) => inner + matrix[row][column], 0), 0);
+  const winterFrames = winter.reduce((sum, row) => sum + rowTotal(row), 0);
+  const clearFrames = clear.reduce((sum, row) => sum + rowTotal(row), 0);
+  const largest = Math.max(...classes.map((_, index) => rowTotal(index)));
+  const f1 = classes.map((_, index) => {   // harmonic mean of caught (recall) and trusted (precision)
+    const caught = rowTotal(index) ? matrix[index][index] / rowTotal(index) : 0;
+    const trusted = columnTotal(index) ? matrix[index][index] / columnTotal(index) : 0;
+    return caught + trusted ? 2 * caught * trusted / (caught + trusted) : 0;
+  });
+  const winterOrNotRight = block(winter, winter) + block(clear, clear);
+  return {
+    macroF1: f1.reduce((sum, value) => sum + value, 0) / classes.length,
+    winterOrNot: total ? winterOrNotRight / total : null, winterOrNotRight,
+    winterOrNotChance: total ? Math.max(winterFrames, clearFrames) / total : null,
+    total, right, accuracy: total ? right / total : null,
+    mostCommonShare: total ? largest / total : null, mostCommon: classes[classes.findIndex((_, index) => rowTotal(index) === largest)],
+    winterFrames, winterFlagged: block(winter, winter), clearFrames, falseAlarms: block(clear, winter),
+    conditions: classes.map((label, index) => ({ label, frames: rowTotal(index), right: matrix[index][index], answered: columnTotal(index) })),
+  };
+}
+function percent(value) { return value == null || Number.isNaN(value) ? "–" : `${Math.round(value * 100)}%`; }
+function meter(value, { mark = null, markLabel = "" } = {}) {
+  const bar = element("div", { class: "meter", role: "presentation" }, element("span", { class: "meter-fill" }));
+  bar.firstChild.style.width = `${Math.max(0, Math.min(1, value || 0)) * 100}%`;
+  if (mark != null) {
+    const tick = element("span", { class: "meter-mark", title: markLabel });
+    tick.style.left = `${mark * 100}%`;
+    bar.append(tick);
+  }
+  return bar;
+}
+function metricTile(label, value, share, note, meterOptions) {
+  return element("div", { class: "metric-tile" }, [
+    element("div", { class: "metric-label", text: label }),
+    element("div", { class: "metric-value", text: value }),
+    meter(share, meterOptions),
+    element("div", { class: "metric-note", text: note }),
+  ]);
+}
+function renderModelEvaluation(evaluation, head = state.evaluationHead) {
+  const heads = Object.keys(HEAD_NAMES).filter(name => evaluation[name]);
+  if (!heads.includes(head)) head = heads[0];
+  state.evaluationHead = head;
+  const holder = document.getElementById("model-metrics");
+  const result = evaluation[head];
+  const chance = 1 / Object.keys(result.caught).length;
+  const figures = result.confusion ? confusionFigures(result.confusion) : null;
+  const name = label => CLASSIFIER_CLASS_NAMES[label] || label;
+  const choices = element("div", { class: "chips", role: "group", "aria-label": "Which model" }, heads.map(option => {
+    const chip = element("button", { class: "chip", type: "button", "aria-pressed": String(option === head), text: HEAD_NAMES[option] });
+    chip.addEventListener("click", () => renderModelEvaluation(evaluation, option));
+    return chip;
+  }));
+  const tiles = [metricTile("Balanced accuracy", percent(result.balanced_accuracy), result.balanced_accuracy,
+    `Average over the ${Object.keys(result.caught).length} conditions${SEPARATOR}chance ${percent(chance)}`, { mark: chance, markLabel: `Chance: ${percent(chance)}` })];
+  if (figures) tiles.push(
+    metricTile("Frames read right", percent(figures.accuracy), figures.accuracy,
+      `${formatNumber(figures.right)} of ${formatNumber(figures.total)}${SEPARATOR}always "${name(figures.mostCommon).toLowerCase()}": ${percent(figures.mostCommonShare)}`,
+      { mark: figures.mostCommonShare, markLabel: `Always answering ${name(figures.mostCommon).toLowerCase()}: ${percent(figures.mostCommonShare)}` }),
+    metricTile("F1 score", percent(figures.macroF1), figures.macroF1,
+      "How often it finds each condition and how often its answers are right, combined"),
+    metricTile("Winter or not", percent(figures.winterOrNot), figures.winterOrNot,
+      `Winter road vs dry or wet, ${formatNumber(figures.winterOrNotRight)} of ${formatNumber(figures.total)}${SEPARATOR}always "not": ${percent(figures.winterOrNotChance)}`,
+      { mark: figures.winterOrNotChance, markLabel: `Always answering dry or wet: ${percent(figures.winterOrNotChance)}` }),
+    metricTile("Winter roads flagged", percent(figures.winterFrames ? figures.winterFlagged / figures.winterFrames : null),
+      figures.winterFrames ? figures.winterFlagged / figures.winterFrames : 0,
+      `Snow, slush or ice frames given any winter answer${SEPARATOR}${formatNumber(figures.winterFlagged)} of ${formatNumber(figures.winterFrames)}`),
+    metricTile("False winter alarms", percent(figures.clearFrames ? figures.falseAlarms / figures.clearFrames : null),
+      figures.clearFrames ? figures.falseAlarms / figures.clearFrames : 0,
+      `Dry or wet frames given a winter answer${SEPARATOR}${formatNumber(figures.falseAlarms)} of ${formatNumber(figures.clearFrames)}${SEPARATOR}lower is better`));
+  const conditions = figures ? figures.conditions : Object.keys(result.caught).map(label => ({ label, frames: null, recall: result.caught[label] }));
+  const barCell = (kind, share, tooltip, mark) => {
+    const cell = element("div", { class: `condition-bar is-${kind}`, role: "cell" }, [
+      meter(share, mark == null ? {} : { mark, markLabel: `Chance: ${percent(mark)}` }), element("span", { class: "condition-value", text: percent(share) })]);
+    cell.addEventListener("mousemove", event => showTooltip(event, tooltip));
+    cell.addEventListener("mouseleave", hideTooltip);
+    return cell;
+  };
+  const rows = conditions.map(condition => {
+    const lower = name(condition.label).toLowerCase();
+    const found = condition.frames ? condition.right / condition.frames : condition.recall;
+    const said = condition.answered ? condition.right / condition.answered : null;
+    return element("div", { class: "condition-row", role: "row" }, [
+      element("div", { class: "condition-name", role: "rowheader" }, [element("strong", { text: name(condition.label) }),
+        condition.frames != null ? element("span", { text: `${formatNumber(condition.frames)} frames` }) : null]),
+      barCell("found", found, condition.frames != null ? `Of ${condition.frames} ${lower} frames, it called ${condition.right} ${lower}` : `${percent(found)}`, chance),
+      figures ? barCell("said", said, condition.answered ? `Of the ${condition.answered} times it said ${lower}, ${condition.right} were ${lower}` : `It never said ${lower}`) : null,
+    ]);
+  });
+  const columnHead = (kind, title) => element("div", { class: `condition-column-head is-${kind}`, role: "columnheader" },
+    element("strong", {}, [element("span", { class: "legend-swatch" }), title]));
+  const header = element("div", { class: "condition-row is-head", role: "row" }, [element("div", { role: "columnheader" }),
+    columnHead("found", "Finds it"), figures ? columnHead("said", "Right when it says it") : null]);
+  holder.hidden = false;
+  holder.replaceChildren(
+    element("div", { class: "model-metrics-head" }, [choices,
+      element("span", { class: "panel-note", text: `Scored on ${formatNumber(figures ? figures.total : result.frames)} labeled frames from cameras the model never saw in training.` }),
+      element("span", { class: "panel-note", text: TRAINING_NOTE })]),
+    element("div", { class: "metric-tiles" }, tiles),
+    element("div", { class: "panel condition-chart" }, [
+      element("div", { class: "condition-chart-head" }, [element("h3", { text: "By condition" }),
+        element("div", { class: "legend" }, element("span", {}, [element("span", { class: "legend-tick" }), `Chance (${percent(chance)})`]))]),
+      element("div", { class: `condition-rows${figures ? " has-two" : ""}`, role: "table", "aria-label": `How often the model is right for each condition, ${HEAD_NAMES[head].toLowerCase()}` }, [header, ...rows])]),
+  );
+  renderConfusion(evaluation, head);
+}
+/* What the model answered for each labeled condition: each row is the labeled condition as shares of
+   its frames, so a row's off-diagonal cells are its mistakes. Follows the section's model choice. */
+function renderConfusion(evaluation, head) {
+  const holder = document.getElementById("overview-confusion");
+  if (!evaluation[head] || !evaluation[head].confusion) { holder.hidden = true; return; }
+  const { classes, matrix } = evaluation[head].confusion;
+  const name = label => CLASSIFIER_CLASS_NAMES[label] || label;
+  const header = element("tr", {}, [element("th", { text: "Labeled condition" }), element("th", { class: "number", text: "Frames" }),
+    ...classes.map(label => element("th", { class: "confusion-answer", text: name(label) }))]);
+  const rows = classes.map((label, row) => {
+    const total = matrix[row].reduce((sum, count) => sum + count, 0);
+    return element("tr", {}, [element("th", { scope: "row", text: name(label) }), element("td", { class: "number", text: formatNumber(total) }),
+      ...matrix[row].map((count, column) => {
+        const share = total ? count / total : 0;
+        const cell = element("td", { class: row === column ? "confusion-cell is-right" : "confusion-cell",
+          text: count ? `${Math.round(share * 100)}%` : "–", title: `${name(label)}: the model said ${name(classes[column]).toLowerCase()} for ${count} of ${total} frames` });
+        if (row !== column && count) cell.style.setProperty("--share", share.toFixed(3));
+        return cell;
+      })]);
+  });
+  holder.hidden = false;
+  holder.replaceChildren(
+    element("h3", { text: "What the model says instead" }),
+    element("p", { class: "panel-note", text: "Each row is a condition our team labeled; across the row is what the model answered. The outlined cell is a right answer; the shaded cells are its mistakes." }),
+    element("div", { class: "confusion-scroll" }, element("table", { class: "overview-table confusion" }, [
+      element("thead", {}, [element("tr", {}, [element("th", { colspan: 2 }), element("th", { class: "confusion-said", colspan: classes.length, text: "Model says" })]), header]),
+      element("tbody", {}, rows)])));
+}
+
+/* ------------------------------------------------------------ map */
+const nebraskaOutline = [[-104.053, 43.0], [-98.5, 43.0], [-98.03, 42.76], [-97.6, 42.85], [-97.2, 42.85], [-96.9, 42.73], [-96.63, 42.55], [-96.45, 42.49], [-96.35, 42.22], [-96.13, 41.97], [-96.08, 41.6], [-95.93, 41.4], [-95.87, 41.05], [-95.85, 40.7], [-95.65, 40.45], [-95.31, 40.0], [-102.05, 40.0], [-102.05, 41.0], [-104.053, 41.0]];
+const mapBounds = { west: -104.4, east: -95.1, north: 43.25, south: 39.75 };
+const longitudeScale = Math.cos(41.5 * Math.PI / 180);
+const mapWidth = 900, mapHeight = Math.round(mapWidth * (mapBounds.north - mapBounds.south) / ((mapBounds.east - mapBounds.west) * longitudeScale));
+function mapX(longitude) { return (longitude - mapBounds.west) / (mapBounds.east - mapBounds.west) * mapWidth; }
+function mapY(latitude) { return (mapBounds.north - latitude) / (mapBounds.north - mapBounds.south) * mapHeight; }
+
+/* Each marker is drawn around (0, 0) inside a group placed at its map position; zooming scales the
+   group by 1 / zoom, so markers keep their size on screen while the map grows. */
+function mapMark(x, y, shape) {
+  const group = svgElement("g", { class: "map-mark", "data-x": x, "data-y": y });
+  group.append(shape);
+  return group;
+}
+
+/* Interstates and US highways (NEBRASKA_ROADS, from dashboard_roads.js): each line is
+   [longitude, latitude, step, step, ...] in integer steps of roads.step degrees, each point relative to the last. */
+function roadPath(lines, step) {
+  return lines.map(line => {
+    let longitude = line[0], latitude = line[1];
+    let path = `M${mapX(longitude * step).toFixed(1)} ${mapY(latitude * step).toFixed(1)}`;
+    for (let index = 2; index < line.length; index += 2) {
+      longitude += line[index]; latitude += line[index + 1];
+      path += `L${mapX(longitude * step).toFixed(1)} ${mapY(latitude * step).toFixed(1)}`;
+    }
+    return path;
+  }).join("");
+}
+/* The lines between counties (NEBRASKA_COUNTIES, from dashboard_counties.js), drawn under the roads. */
+function drawCounties(svg) {
+  if (typeof NEBRASKA_COUNTIES === "undefined") return;
+  svg.append(svgElement("path", { class: "county-lines", d: roadPath(NEBRASKA_COUNTIES.lines, NEBRASKA_COUNTIES.step) }));
+}
+function drawRoads(svg) {
+  if (typeof NEBRASKA_ROADS === "undefined") return;
+  const roads = NEBRASKA_ROADS;
+  svg.append(svgElement("path", { class: "road is-us", d: roadPath(roads.us, roads.step) }),
+    svgElement("path", { class: "road is-interstate", d: roadPath(roads.interstate, roads.step) }));
+}
+
+/* Camera sites: the views of one camera pole (East, West, ramps…) share a location, so the map draws one marker
+   per site and the sidebar switches between its views. */
+function siteKey(camera) { return `${Number(camera.latitude).toFixed(4)},${Number(camera.longitude).toFixed(4)}`; }
+function siteName(camera) { const parts = camera.camera_name.split(":"); return parts.length > 2 ? parts.slice(0, -1).join(":").trim() : camera.camera_name; }
+function viewName(camera) { const parts = camera.camera_name.split(":"); return parts.length > 2 ? parts[parts.length - 1].trim() : camera.camera_name; }
+const VIEW_ORDER = ["East", "West", "North", "South"];
+function viewRank(camera) { const index = VIEW_ORDER.indexOf(viewName(camera)); return index < 0 ? VIEW_ORDER.length : index; }
+function cameraSites() {
+  if (!state.cameraSites) {
+    const sites = new Map();
+    for (const camera of state.summary.cameras) {
+      if (camera.latitude == null || camera.longitude == null) continue;
+      const key = siteKey(camera);
+      if (!sites.has(key)) sites.set(key, { key, name: siteName(camera), latitude: camera.latitude, longitude: camera.longitude, views: [] });
+      sites.get(key).views.push(camera);
+    }
+    for (const site of sites.values()) site.views.sort((a, b) => viewRank(a) - viewRank(b) || viewName(a).localeCompare(viewName(b)));
+    state.cameraSites = sites;
+  }
+  return state.cameraSites;
+}
+function siteOf(camera) { return cameraSites().get(siteKey(camera)); }
+/* The view a click on a site opens: the one already open there, else the first that is still sending frames. */
+function siteView(site) {
+  const open = site.views.find(camera => camera.camera_view_id === state.selectedCameraId);
+  return open || site.views.find(camera => !camera.is_silent) || site.views[0];
+}
+function siteTooltip(site) {
+  const first = site.views[0];
+  const silent = site.views.filter(camera => camera.is_silent).length;
+  return [site.name, site.views.length > 1 ? `${site.views.length} views` : null, silent ? `${silent} with no new frame in 60 min` : null,
+    first.nearest_station_id ? `nearest airport ${first.nearest_station_id}, ${formatDistance(first.nearest_station_distance_kilometers)}` : `no airport within ${STATION_RANGE_TEXT}`]
+    .filter(Boolean).join("\n");
+}
+
+function renderMap() {
+  state.mapMarks = [];
+  const svg = svgElement("svg", { viewBox: `0 0 ${mapWidth} ${mapHeight}`, role: "img", "aria-label": "Map of Nebraska with its interstates and US highways, and camera and airport locations" });
+  svg.append(svgElement("polygon", { class: "state-shape", points: nebraskaOutline.map(([longitude, latitude]) => `${mapX(longitude)},${mapY(latitude)}`).join(" ") }));
+  drawCounties(svg);
+  drawRoads(svg);
+  const stationsById = new Map(state.summary.stations.map(station => [station.station_id, station]));
+  for (const station of state.summary.stations) {
+    if (station.latitude === null) continue;
+    const mark = svgElement("rect", { class: "station-mark", "data-categories": "airport", "data-station": station.station_id,
+      x: -4.5, y: -4.5, width: 9, height: 9, transform: "rotate(45)", tabindex: 0, "aria-label": `Airport ${station.station_id}` });
+    mark.addEventListener("mousemove", event => showTooltip(event, stationTooltip(station)));
+    mark.addEventListener("mouseleave", hideTooltip);
+    whenChosen(mark, () => selectAirport(station.station_id));
+    svg.append(registerMapMark(mapMark(mapX(station.longitude), mapY(station.latitude), mark),
+      { kind: "airport", label: `${station.station_id}${station.station_name ? `${SEPARATOR}${station.station_name}` : ""}`, choose: () => selectAirport(station.station_id) }));
+  }
+  for (const station of state.summary.road_weather_stations || []) {
+    const isQuiet = !station.reading_count_last_24_hours;
+    const mark = svgElement("polygon", { class: `road-weather-mark${isQuiet ? " is-quiet" : ""}`, "data-categories": "road-weather", "data-road-station": station.station_id,
+      points: "0,-5.5 5,3.5 -5,3.5", tabindex: 0, "aria-label": `Road weather station ${station.station_name || station.station_id}` });
+    mark.addEventListener("mousemove", event => showTooltip(event, roadWeatherTooltip(station)));
+    mark.addEventListener("mouseleave", hideTooltip);
+    whenChosen(mark, () => selectRoadStation(station.station_id));
+    svg.append(registerMapMark(mapMark(mapX(station.longitude), mapY(station.latitude), mark),
+      { kind: "road-weather", label: station.station_name || station.station_id, choose: () => selectRoadStation(station.station_id) }));
+  }
+  drawSigns(svg);
+  state.cameraSites = null;
+  for (const site of cameraSites().values()) {
+    const allSilent = site.views.every(camera => camera.is_silent), anySilent = site.views.some(camera => camera.is_silent);
+    const hasAirport = Boolean(site.views[0].nearest_station_id), isGroup = site.views.length > 1;
+    const dotClasses = ["camera-dot", allSilent ? "is-silent" : "", hasAirport ? "" : "is-hollow", isGroup ? "is-site" : ""].filter(Boolean).join(" ");
+    const dotCategories = [anySilent ? "camera-silent" : "", allSilent ? "" : "camera-updating", hasAirport ? "" : "camera-no-airport"].filter(Boolean).join(" ");
+    const shape = svgElement("g", { class: "camera-site", "data-categories": dotCategories, tabindex: 0,
+      "aria-label": `${site.name}${isGroup ? `, ${site.views.length} camera views` : ""}` });
+    shape.append(svgElement("circle", { class: dotClasses, cx: 0, cy: 0, r: isGroup ? 6.2 : 4.2, "data-site": site.key }));
+    if (isGroup) {
+      const count = svgElement("text", { class: "site-count", x: 0, y: 2.6, "text-anchor": "middle" });
+      count.textContent = site.views.length;
+      shape.append(count);
+    }
+    whenChosen(shape, () => selectCamera(siteView(site).camera_view_id, false));
+    shape.addEventListener("mousemove", event => showTooltip(event, siteTooltip(site)));
+    shape.addEventListener("mouseleave", hideTooltip);
+    svg.append(registerMapMark(mapMark(mapX(site.longitude), mapY(site.latitude), shape),
+      { kind: "camera", label: `${site.name}${isGroup ? ` (${site.views.length} views)` : ""}`, choose: () => selectCamera(siteView(site).camera_view_id, false) }));
+  }
+  document.getElementById("map-canvas").replaceChildren(svg);
+  state.stationsById = stationsById;
+  state.mapView = { x: 0, y: 0, width: mapWidth, height: mapHeight };
+  setUpMapZoom(svg);
+  applyMapView();
+  highlightMapCategory(state.pinnedMapCategory || null);
+  applyMapArea();
+  setMapSelecting(Boolean(state.mapSelecting));
+}
+
+/* NDOT message signs: a small board, lit amber while 511 lists it as showing a message, gray once it
+   drops off 511's list (most likely blank). Drawn under the camera dots. */
+function signIsLit(sign) { return sign.sign_status === "DISPLAYING_MESSAGE"; }
+function signLines(text) { return text ? text.split(" / ").map(line => line.trim()).filter(Boolean) : []; }
+function signTooltip(sign) {
+  const lines = [`Message sign${SEPARATOR}${sign.sign_name || sign.sign_id}`];
+  if (signIsLit(sign)) {
+    lines.push(...(sign.message_text ? signLines(sign.message_text) : ["(a picture message)"]));
+    if (sign.message_since_utc) lines.push(`showing this since at least ${formatLocalTime(sign.message_since_utc)}`);
+  } else lines.push(`most likely blank: not on 511's list since ${formatLocalTime(sign.message_since_utc)}`);
+  return lines.join("\n");
+}
+function drawSigns(svg) {
+  const signs = state.summary.electronic_signs || [];
+  document.querySelectorAll('.map-legend [data-legend="sign"]').forEach(entry => { entry.hidden = !signs.length; });
+  for (const sign of signs) {
+    const lit = signIsLit(sign);
+    const shape = svgElement("g", { class: `sign-mark${lit ? " is-lit" : ""}`, "data-categories": "sign",
+      "data-sign": sign.sign_id, tabindex: 0, "aria-label": `Message sign ${sign.sign_name || sign.sign_id}` });
+    shape.append(svgElement("rect", { x: -6, y: -4.5, width: 12, height: 8, rx: 1.2 }));
+    if (lit) shape.append(svgElement("path", { class: "sign-text", d: "M-3.6 -1.6H3.6M-3.6 1.2H2" }));
+    whenChosen(shape, () => selectSign(sign.sign_id));
+    shape.addEventListener("mousemove", event => showTooltip(event, signTooltip(sign)));
+    shape.addEventListener("mouseleave", hideTooltip);
+    svg.append(registerMapMark(mapMark(mapX(sign.longitude), mapY(sign.latitude), shape),
+      { kind: "sign", label: sign.sign_name || sign.sign_id, choose: () => selectSign(sign.sign_id) }));
+  }
+}
+
+const SIGN_DIRECTIONS = { eastbound: "Eastbound", westbound: "Westbound", northbound: "Northbound", southbound: "Southbound" };
+function signBoard(status, text, imageUrl) {
+  if (status !== "DISPLAYING_MESSAGE") return element("div", { class: "sign-board is-blank", text: "blank" });
+  if (imageUrl && !text) return element("img", { class: "sign-picture", src: imageUrl, alt: "The sign's picture message, from 511", loading: "lazy" });
+  return element("div", { class: "sign-board" }, signLines(text).map(line => element("div", { text: line })));
+}
+/* The sidebar's contents (null parts left out). */
+function showDetail(...parts) { document.getElementById("camera-detail").replaceChildren(...parts.filter(Boolean)); }
+/* A map mark opens in the sidebar with Enter; clicks are handled by the map as a whole (chooseAtPoint), which
+   gives every mark a target larger than itself and asks which one was meant when several are under the pointer. */
+function whenChosen(mark, choose) {
+  mark.addEventListener("keydown", event => { if (event.key === "Enter") choose(); });
+}
+function registerMapMark(group, mark) {
+  state.mapMarks.push({ ...mark, x: Number(group.dataset.x), y: Number(group.dataset.y), group });
+  return group;
+}
+const MAP_HIT_PIXELS = 10;          // a click this close to a mark's center counts as on it
+const MAP_TIE_PIXELS = 4;           // marks this much farther than the nearest are not what was clicked
+const MAP_CHOOSER_MAXIMUM = 6;      // more marks than this under one click: zoom in rather than list them
+const MAP_KIND_NAMES = { camera: "Camera", sign: "Message sign", "road-weather": "Road weather station", airport: "Airport" };
+const MAP_KIND_ORDER = ["camera", "sign", "road-weather", "airport"];   // drawing order is the reverse: cameras on top
+function chooseAtPoint(svg, event) {
+  closeMapChooser();
+  if (state.mapDragged) return;
+  const box = svg.getBoundingClientRect(), pixelsPerUnit = box.width / state.mapView.width;
+  const point = mapPoint(svg, event.clientX, event.clientY);
+  const highlighting = svg.classList.contains("is-highlighting");
+  const near = state.mapMarks
+    .filter(mark => !highlighting || mark.group.querySelector(".is-highlighted"))
+    .map(mark => ({ mark, distance: Math.hypot(mark.x - point.x, mark.y - point.y) * pixelsPerUnit }))
+    .filter(({ distance }) => distance <= MAP_HIT_PIXELS)
+    .sort((a, b) => a.distance - b.distance);
+  if (!near.length) return;
+  // Only marks about as close as the nearest one are in question; a crowd too big to list zooms in instead.
+  const tied = near.filter(({ distance }) => distance <= near[0].distance + MAP_TIE_PIXELS);
+  if (tied.length === 1) { tied[0].mark.choose(); return; }
+  if (tied.length > MAP_CHOOSER_MAXIMUM && mapZoom() < MAP_MAXIMUM_ZOOM - 0.001) { zoomMap(4, point.x, point.y); return; }
+  openMapChooser(tied.map(({ mark }) => mark).sort((a, b) => MAP_KIND_ORDER.indexOf(a.kind) - MAP_KIND_ORDER.indexOf(b.kind)),
+    event.clientX - box.left, event.clientY - box.top, point);
+}
+/* A small list at the click for marks that sit on top of each other, with a way to zoom in instead. */
+function openMapChooser(marks, left, top, point) {
+  const frame = document.querySelector(".map-frame");
+  const chooser = element("div", { class: "map-chooser", role: "menu", "aria-label": "Which one?" }, [
+    ...marks.map(mark => {
+      const button = element("button", { type: "button", role: "menuitem", class: `map-chooser-item is-${mark.kind}` }, [
+        element("span", { class: "map-chooser-icon", "aria-hidden": "true" }),
+        element("span", {}, [element("span", { class: "map-chooser-kind", text: MAP_KIND_NAMES[mark.kind] }), element("strong", { text: mark.label })])]);
+      button.addEventListener("click", () => { closeMapChooser(); mark.choose(); });
+      return button;
+    }),
+    mapZoom() < MAP_MAXIMUM_ZOOM - 0.001 ? (() => {
+      const zoom = element("button", { type: "button", role: "menuitem", class: "map-chooser-zoom", text: "Zoom in here" });
+      zoom.addEventListener("click", () => { closeMapChooser(); zoomMap(4, point.x, point.y); });
+      return zoom;
+    })() : null,
+  ].filter(Boolean));
+  frame.append(chooser);
+  const width = chooser.offsetWidth, height = chooser.offsetHeight;
+  chooser.style.left = `${Math.max(4, Math.min(left + 8, frame.clientWidth - width - 4))}px`;
+  chooser.style.top = `${top + 8 + height > frame.clientHeight ? Math.max(4, top - height - 8) : top + 8}px`;
+  chooser.querySelector("button").focus({ preventScroll: true });
+  hideTooltip();
+}
+function closeMapChooser() { document.querySelectorAll(".map-chooser").forEach(chooser => chooser.remove()); }
+/* Marks the one map mark (selector) as selected, drawn on top; the sidebar then shows it. */
+function markSelected(selector) {
+  document.querySelectorAll("#map-canvas .is-selected").forEach(mark => mark.classList.remove("is-selected"));
+  const mark = selector && document.querySelector(selector);
+  if (mark) { mark.classList.add("is-selected"); const group = mark.closest(".map-mark"); group.parentNode.append(group); }
+}
+/* Something other than a camera in the sidebar: no camera stays selected, and the address loses its camera. */
+function selectOther(selector) {
+  state.selectedCameraId = null;
+  markSelected(selector);
+  document.querySelectorAll("#classify-camera-tiles .tile.is-selected").forEach(tile => tile.classList.remove("is-selected"));
+  if (location.hash) try { history.replaceState(null, "", location.pathname + location.search); } catch (error) { /* optional */ }
+}
+function selectSign(signId) {
+  const sign = (state.summary.electronic_signs || []).find(candidate => candidate.sign_id === signId);
+  if (!sign) return;
+  selectOther(`.sign-mark[data-sign="${CSS.escape(signId)}"]`);
+  renderSignDetail(sign);
+}
+function renderSignDetail(sign) {
+  const lit = signIsLit(sign);
+  const placement = [sign.road_name, SIGN_DIRECTIONS[sign.travel_direction]].filter(Boolean).join(SEPARATOR);   // the title carries the milepost
+  const facts = [
+    [lit ? "Showing this since" : "Blank since", sign.message_since_utc ? `at least ${formatLocalTime(sign.message_since_utc)} (${formatAge(sign.message_since_utc)})` : "–"],
+    ["Where", sign.city_name || "–"],
+    ["Sign type", sign.sign_display_type === "VMS_IMAGE" ? "Picture sign" : "Text sign"],
+    ["First seen on 511", sign.first_seen_at_utc ? formatLocalTime(sign.first_seen_at_utc) : "–"],
+    ["Signs last checked", state.summary.signs_checked_at_utc ? `${formatLocalTime(state.summary.signs_checked_at_utc)} (${formatAge(state.summary.signs_checked_at_utc)})` : "–"],
+  ];
+  const history = (sign.message_history || []).map(change => element("li", {}, [
+    element("span", { class: "mono", text: formatLocalTime(change.observed_at_utc) }),
+    element("span", { text: change.sign_status === "DISPLAYING_MESSAGE" ? (change.message_text || "(a picture message)") : "blank (dropped off 511's list)" }),
+  ]));
+  showDetail(
+    signBoard(sign.sign_status, sign.message_text, sign.message_image_url),
+    element("div", { class: "detail-title", text: sign.sign_name || sign.sign_id }),
+    element("div", { class: "detail-meta" }, [element("span", { class: "mono", text: sign.sign_id }), element("span", { text: placement })]),
+    sign.sign_page_url ? element("div", { class: "detail-meta" }, element("a", { href: sign.sign_page_url, target: "_blank", rel: "noopener", text: "Open on 511" })) : null,
+    element("dl", { class: "facts" }, facts.flatMap(([term, value]) => [element("dt", { text: term }), element("dd", { text: value })])),
+    history.length ? element("div", { class: "small-chart-label" }, element("span", { text: "Latest message changes, newest first" })) : null,
+    history.length ? element("ol", { class: "sign-history" }, history) : null);
+}
+
+/* ------------------------------------------------------------ map zoom */
+const MAP_MAXIMUM_ZOOM = 10;
+function mapZoom() { return mapWidth / state.mapView.width; }
+function applyMapView() {
+  const svg = document.querySelector("#map-canvas svg");
+  if (!svg) return;
+  const view = state.mapView, scale = 1 / mapZoom();
+  svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.width} ${view.height}`);
+  for (const mark of svg.querySelectorAll(".map-mark")) {
+    mark.setAttribute("transform", `translate(${mark.dataset.x} ${mark.dataset.y}) scale(${scale})`);
+  }
+  svg.classList.toggle("is-zoomed", mapZoom() > 1.001);
+  closeMapChooser();
+  document.getElementById("map-zoom-out").disabled = mapZoom() <= 1.001;
+  document.getElementById("map-zoom-in").disabled = mapZoom() >= MAP_MAXIMUM_ZOOM - 0.001;
+}
+/* Zoom by factor around (x, y) in map units, keeping that point under the pointer; stays within the state. */
+function zoomMap(factor, x = state.mapView.x + state.mapView.width / 2, y = state.mapView.y + state.mapView.height / 2) {
+  const view = state.mapView;
+  const zoom = Math.min(MAP_MAXIMUM_ZOOM, Math.max(1, mapZoom() * factor));
+  const width = mapWidth / zoom, height = mapHeight / zoom;
+  state.mapView = clampMapView({ x: x - (x - view.x) * width / view.width, y: y - (y - view.y) * height / view.height, width, height });
+  applyMapView();
+}
+function clampMapView(view) {
+  return { ...view, x: Math.min(mapWidth - view.width, Math.max(0, view.x)), y: Math.min(mapHeight - view.height, Math.max(0, view.y)) };
+}
+/* A screen point (client coordinates) in map units. */
+function mapPoint(svg, clientX, clientY) {
+  const box = svg.getBoundingClientRect(), view = state.mapView;
+  return { x: view.x + (clientX - box.left) / box.width * view.width, y: view.y + (clientY - box.top) / box.height * view.height };
+}
+/* Ctrl/⌘ + scroll or a trackpad pinch zooms (a plain scroll still scrolls the page); double-click
+   zooms in; dragging pans once zoomed. A drag never counts as a click on a camera. */
+function setUpMapZoom(svg) {
+  svg.addEventListener("click", event => chooseAtPoint(svg, event));
+  if (!state.mapChooserBound) {
+    state.mapChooserBound = true;
+    document.addEventListener("keydown", event => { if (event.key === "Escape") closeMapChooser(); });
+    document.addEventListener("pointerdown", event => {
+      if (!event.target.closest(".map-chooser") && !event.target.closest("#map-canvas svg")) closeMapChooser();
+    });
+  }
+  svg.addEventListener("wheel", event => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    const point = mapPoint(svg, event.clientX, event.clientY);
+    zoomMap(Math.exp(-event.deltaY * 0.01), point.x, point.y);
+  }, { passive: false });
+  svg.addEventListener("dblclick", event => {
+    if (state.mapSelecting) return;
+    const point = mapPoint(svg, event.clientX, event.clientY);
+    zoomMap(event.shiftKey ? 0.5 : 2, point.x, point.y);
+  });
+  let drag = null, areaDrag = null;
+  svg.addEventListener("pointerdown", event => {
+    state.mapDragged = false;
+    if (event.button !== 0) return;
+    if (areaDrag) { cancelAreaDrag(); return; }   // a second finger or button: no box
+    if (state.mapSelecting || event.shiftKey) {   // select an area instead of panning
+      closeMapChooser();
+      areaDrag = { clientX: event.clientX, clientY: event.clientY, pointerId: event.pointerId, start: mapPoint(svg, event.clientX, event.clientY), box: null };
+      try { svg.setPointerCapture(event.pointerId); } catch { /* the release then counts on the map only */ }
+      state.mapDragged = true;                    // in select mode a click never opens a camera
+      return;
+    }
+    if (mapZoom() <= 1.001) return;
+    drag = { clientX: event.clientX, clientY: event.clientY, view: { ...state.mapView } };
+  });
+  svg.addEventListener("pointermove", event => {
+    if (areaDrag) {
+      if (event.pointerId !== areaDrag.pointerId) return;
+      if (!areaDrag.box && Math.hypot(event.clientX - areaDrag.clientX, event.clientY - areaDrag.clientY) < 4) return;
+      if (!areaDrag.box) {
+        hideTooltip();
+        areaDrag.box = svgElement("rect", { class: "map-area-box" });
+        svg.append(areaDrag.box);
+      }
+      const point = mapPoint(svg, event.clientX, event.clientY), start = areaDrag.start;
+      areaDrag.bounds = { x0: Math.min(point.x, start.x), y0: Math.min(point.y, start.y), x1: Math.max(point.x, start.x), y1: Math.max(point.y, start.y) };
+      const { x0, y0, x1, y1 } = areaDrag.bounds;
+      for (const [name, value] of Object.entries({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 })) areaDrag.box.setAttribute(name, value);
+      return;
+    }
+    if (!drag) return;
+    const box = svg.getBoundingClientRect();
+    const dx = event.clientX - drag.clientX, dy = event.clientY - drag.clientY;
+    if (!state.mapDragged && Math.hypot(dx, dy) < 4) return;
+    if (!state.mapDragged) { state.mapDragged = true; svg.setPointerCapture(event.pointerId); svg.classList.add("is-dragging"); hideTooltip(); }
+    state.mapView = clampMapView({ ...drag.view, x: drag.view.x - dx / box.width * drag.view.width, y: drag.view.y - dy / box.height * drag.view.height });
+    applyMapView();
+  });
+  const cancelAreaDrag = () => { if (areaDrag && areaDrag.box) areaDrag.box.remove(); areaDrag = null; };
+  state.cancelAreaDrag = cancelAreaDrag;
+  const endDrag = event => {
+    if (areaDrag && event.pointerId !== areaDrag.pointerId) return;
+    if (areaDrag && areaDrag.box && event.type === "pointerup") {
+      const bounds = areaDrag.bounds;
+      cancelAreaDrag();
+      if (state.summary.cameras.some(camera => cameraInArea(camera, bounds))) { setMapSelecting(false); setMapArea(bounds); }
+      else showAreaHint("No cameras in that box. Drag again, or Cancel.");
+    } else cancelAreaDrag();
+    drag = null; svg.classList.remove("is-dragging");
+  };
+  svg.addEventListener("pointerup", endDrag);
+  svg.addEventListener("pointercancel", endDrag);
+}
+function bindMapZoomButtons() {
+  document.getElementById("map-zoom-in").addEventListener("click", () => zoomMap(2));
+  document.getElementById("map-zoom-out").addEventListener("click", () => zoomMap(0.5));
+  document.getElementById("map-zoom-reset").addEventListener("click", () => { state.mapView = { x: 0, y: 0, width: mapWidth, height: mapHeight }; applyMapView(); });
+  document.getElementById("map-select-area").addEventListener("click", () => setMapSelecting(!state.mapSelecting));
+  document.getElementById("map-area-clear").addEventListener("click", () => setMapArea(null));
+  document.addEventListener("keydown", event => {   // Esc: drop a box being drawn, and leave select mode
+    if (event.key !== "Escape") return;
+    if (state.cancelAreaDrag) state.cancelAreaDrag();
+    if (state.mapSelecting) setMapSelecting(false);
+  });
+  // a click outside an open filter dropdown closes it
+  document.addEventListener("click", event => {
+    if (event.target.closest(".filter-dropdown")) return;
+    state.openLiveFilter = null;
+    document.querySelectorAll(".filter-dropdown[open]").forEach(dropdown => { dropdown.open = false; });
+  });
+}
+
+/* Hovering or focusing a legend entry fades everything else on the map; clicking pins it (for touch). */
+function highlightMapCategory(category) {
+  const svg = document.querySelector("#map-canvas svg");
+  if (!svg) return;
+  svg.classList.toggle("is-highlighting", Boolean(category));
+  for (const mark of svg.querySelectorAll("[data-categories]")) {
+    mark.classList.toggle("is-highlighted", Boolean(category) && mark.dataset.categories.split(" ").includes(category));
+  }
+}
+function setPinnedMapCategory(category) {
+  state.pinnedMapCategory = category;
+  document.querySelectorAll(".map-legend [data-legend]").forEach(entry => {
+    const isPinned = entry.dataset.legend === category;
+    entry.classList.toggle("is-pinned", isPinned);
+    entry.setAttribute("aria-pressed", String(isPinned));
+  });
+}
+
+
+function setUpMapLegend() {
+  const entries = document.querySelectorAll(".map-legend [data-legend]");
+  const restore = () => highlightMapCategory(state.pinnedMapCategory || null);
+  for (const entry of entries) {
+    const category = entry.dataset.legend;
+    entry.addEventListener("mouseenter", () => highlightMapCategory(category));
+    entry.addEventListener("focus", () => highlightMapCategory(category));
+    entry.addEventListener("mouseleave", restore);
+    entry.addEventListener("blur", restore);
+    const togglePin = () => {
+      setPinnedMapCategory(state.pinnedMapCategory === category ? null : category);
+      highlightMapCategory(state.pinnedMapCategory || category);
+    };
+    entry.addEventListener("click", togglePin);
+    entry.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); togglePin(); } });
+  }
+}
+
+
+
+/* ------------------------------------------------------------ airport and road weather station detail */
+function factList(facts) {
+  return element("dl", { class: "facts" }, facts.flatMap(([term, value]) => [element("dt", { text: term }), element("dd", { text: value })]));
+}
+/* The cameras that take their weather from a station, as buttons that open each camera. */
+function cameraButtons(cameras, label) {
+  if (!cameras.length) return [];
+  const nameCounts = {};
+  for (const camera of cameras) nameCounts[camera.camera_name] = (nameCounts[camera.camera_name] || 0) + 1;
+  const list = element("div", { class: "detail-cameras" }, cameras.sort((a, b) => a.longitude - b.longitude).map(camera => {
+    const name = nameCounts[camera.camera_name] > 1 ? `${camera.camera_name} (${camera.camera_view_id})` : camera.camera_name;   // two views can share a name
+    const button = element("button", { class: "chip", type: "button", text: name.replace(/^I-80: /, ""), title: camera.camera_view_id });
+    button.addEventListener("click", () => selectCamera(camera.camera_view_id, false));
+    return button;
+  }));
+  return [element("div", { class: "small-chart-label" }, element("span", { text: `${label} (${cameras.length})` })), list];
+}
+function selectAirport(stationId) {
+  const station = state.stationsById.get(stationId);
+  if (!station) return;
+  selectOther(`.station-mark[data-station="${CSS.escape(stationId)}"]`);
+  const latest = station.latest, temperature = station.latest_temperature;
+  const wind = latest && latest.wind_speed_knots !== null && latest.wind_speed_knots !== undefined
+    ? `${formatNumber(latest.wind_speed_knots * 1.15078)} mph` + (latest.wind_gust_knots ? `, gusts ${formatNumber(latest.wind_gust_knots * 1.15078)} mph` : "") : "–";
+  const facts = [
+    ["Reports", describeReportInterval(station, true)],
+    ["Latest report", latest ? `${formatLocalTime(latest.observed_at_utc)} (${formatAge(latest.observed_at_utc)})` : "none in the data"],
+    ["How far you can see", latest ? formatVisibility(latest.visibility_miles, latest.is_visibility_at_reporting_maximum) : "–"],
+    ["Weather", latest ? describeWeather(latest.raw_present_weather_codes) : "–"],
+    ["Cloud ceiling", latest && latest.cloud_ceiling_feet ? `${formatNumber(latest.cloud_ceiling_feet)} ft` : latest ? "none reported" : "–"],
+    [`Temperature${SEPARATOR}dew point`, temperature ? `${formatNumber(temperature.air_temperature_fahrenheit)} °F${SEPARATOR}${formatNumber(temperature.dew_point_fahrenheit)} °F` : "–"],
+    ["Humidity", temperature && temperature.relative_humidity_percent !== null ? `${formatNumber(temperature.relative_humidity_percent)}%` : "–"],
+    ["Wind", wind],
+  ];
+  const cameras = state.summary.cameras.filter(camera => camera.nearest_station_id === stationId);
+  showDetail(
+    element("div", { class: "detail-title", text: `Airport ${station.station_id}` }),
+    element("div", { class: "detail-meta" }, [element("span", { class: "mono", text: station.network_name || "" }),
+      element("span", { text: "Airport weather station (ASOS/AWOS)" })]),
+    factList(facts),
+    latest && latest.raw_weather_report_text ? element("div", { class: "small-chart-label" }, element("span", { text: "The report as sent (METAR)" })) : null,
+    latest && latest.raw_weather_report_text ? element("p", { class: "mono raw-report", text: latest.raw_weather_report_text }) : null,
+    ...cameraButtons(cameras, "Cameras that use this airport's weather"));
+}
+function selectRoadStation(stationId) {
+  const station = (state.summary.road_weather_stations || []).find(candidate => candidate.station_id === stationId);
+  if (!station) return;
+  selectOther(`.road-weather-mark[data-road-station="${CSS.escape(stationId)}"]`);
+  const has = value => value !== null && value !== undefined;
+  const facts = [["County", station.county_name || "–"]];
+  if (!station.is_listed_as_online) facts.push(["Status", "NDOT lists it as offline"]);
+  if (station.latest_observed_at_utc) {
+    facts.push(["Latest reading", `${formatLocalTime(station.latest_observed_at_utc)} (${formatAge(station.latest_observed_at_utc)})`]);
+    if (has(station.air_temperature_fahrenheit)) facts.push(["Air temperature", `${formatNumber(station.air_temperature_fahrenheit, 1)} °F`]);
+    if (has(station.pavement_temperature_fahrenheit)) facts.push(["Pavement temperature", `${formatNumber(station.pavement_temperature_fahrenheit, 1)} °F`]);
+    if (has(station.wind_speed_knots)) facts.push(["Wind", `${formatNumber(station.wind_speed_knots * 1.15078)} mph`]);
+    facts.push(["Readings, last 24 hours", formatNumber(station.reading_count_last_24_hours || 0)]);
+  }
+  const cameras = state.summary.cameras.filter(camera => camera.road_station_id === stationId);
+  showDetail(
+    element("div", { class: "detail-title", text: station.station_name || station.station_id }),
+    element("div", { class: "detail-meta" }, [element("span", { class: "mono", text: station.station_id }), element("span", { text: "NDOT road weather station (RWIS)" })]),
+    factList(facts),
+    station.latest_observed_at_utc ? null : element("p", { class: "panel-note", text: "No readings have come in from this station." }),
+    ...cameraButtons(cameras, "Cameras paired with this station"));
+}
+
+function roadWeatherTooltip(station) {
+  const lines = [`Road weather station ${station.station_id}`, station.station_name || "", `NDOT RWIS${SEPARATOR}no visibility sensor data`];
+  if (station.latest_observed_at_utc) {
+    lines.push(`latest reading ${formatLocalTime(station.latest_observed_at_utc)}:`);
+    if (station.air_temperature_fahrenheit !== null) lines.push(`air ${formatNumber(station.air_temperature_fahrenheit)} °F`);
+    if (station.pavement_temperature_fahrenheit !== null) lines.push(`pavement ${formatNumber(station.pavement_temperature_fahrenheit)} °F`);
+    if (station.wind_speed_knots !== null) lines.push(`wind ${formatNumber(station.wind_speed_knots * 1.15078)} mph`);
+  }
+  lines.push(station.reading_count_last_24_hours ? `${station.reading_count_last_24_hours} readings in the last 24 hours of data` : "no readings in the last 24 hours of data");
+  return lines.filter(Boolean).join("\n");
+}
+
+function stationTooltip(station) {
+  const latest = station.latest, temperature = station.latest_temperature;
+  const lines = [`Airport ${station.station_id} (${station.network_name})${SEPARATOR}nearest to ${station.cameras_served} camera views`,
+    describeReportInterval(station, true)];
+  if (latest) lines.push(`can see ${formatVisibility(latest.visibility_miles, latest.is_visibility_at_reporting_maximum)} at ${formatLocalTime(latest.observed_at_utc)}`, `weather: ${describeWeather(latest.raw_present_weather_codes)}`);
+  if (temperature) lines.push(`${formatNumber(temperature.air_temperature_fahrenheit)} °F, dew point ${formatNumber(temperature.dew_point_fahrenheit)} °F`);
+  return lines.join("\n");
+}
+
+/* ------------------------------------------------------------ camera detail */
+function cameraById(cameraId) { return state.summary.cameras.find(camera => camera.camera_view_id === cameraId); }
+
+function selectCamera(cameraId, scrollIntoView = true, updateHash = true) {
+  const camera = cameraById(cameraId);
+  if (!camera) return;
+  state.selectedCameraId = cameraId;
+  markSelected(`.camera-dot[data-site="${CSS.escape(siteKey(camera))}"]`);
+  if (updateHash) try { history.replaceState(null, "", `#${cameraId}`); } catch (error) { /* hash updates are optional */ }
+  document.querySelectorAll("#classify-camera-tiles .tile").forEach(tile => tile.classList.toggle("is-selected", tile.dataset.camera === cameraId));
+  renderCameraDetail(camera);
+  if (scrollIntoView) document.getElementById("map").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+
+function renderCameraDetail(camera) {
+  const image = element("div", { class: "detail-image" });
+  applyThumbnail(image, camera);
+  const station = camera.nearest_station_id ? state.stationsById.get(camera.nearest_station_id) : null;
+  const roadStation = camera.road_station_id
+    ? (state.summary.road_weather_stations || []).find(road => road.station_id === camera.road_station_id) : null;
+  const latest = station && station.latest, temperature = station && station.latest_temperature;
+  const badges = [];
+  if (camera.is_silent) badges.push(element("span", { class: "badge badge-warning", text: "No new frame in 60 min" }));
+  const facts = [
+    ["Latest frame", camera.latest_captured_at_utc ? `${formatLocalTime(camera.latest_captured_at_utc)} (${formatAge(camera.latest_captured_at_utc)})` : "none yet"],
+    ["Nearest airport", station ? `${station.station_id}, ${formatDistance(camera.nearest_station_distance_kilometers)}` : `none within ${STATION_RANGE_TEXT}`],
+    ["Weather", latest ? describeWeather(latest.raw_present_weather_codes) : "–"],
+    ["Visibility", latest ? formatVisibility(latest.visibility_miles, latest.is_visibility_at_reporting_maximum) : "–"],
+    ["Temperature", temperature ? `${formatNumber(temperature.air_temperature_fahrenheit)} °F` : "–"],
+    ["Road sensor", roadStation ? `${roadStation.station_name || roadStation.station_id}, ${formatDistance(camera.road_station_distance_kilometers)}` : `none within ${STATION_RANGE_TEXT}`],
+    ["Road sensor now", roadStation && roadStation.latest_observed_at_utc ? describeRoadReading(roadStation) : "–"],
+  ];
+  const links = element("div", { class: "detail-meta" }, [
+    element("a", { href: camera.camera_page_url, target: "_blank", rel: "noopener", text: "Open on 511" }),
+    element("a", { href: camera.image_url, target: "_blank", rel: "noopener", text: "Current live image" }),
+  ]);
+  const charts = element("div", { class: "small-charts", id: "detail-charts" }, [element("div", { class: "empty", text: "Loading this camera's history…" })]);
+  const site = siteOf(camera);
+  const views = site && site.views.length > 1 ? element("div", { class: "chips detail-views", role: "group", "aria-label": "Camera views at this site" },
+    site.views.map(view => {
+      const chip = element("button", { class: "chip", type: "button", "aria-pressed": String(view === camera), text: viewName(view),
+        title: view.is_silent ? "No new frame in 60 min" : view.camera_view_id });
+      if (view.is_silent) chip.classList.add("is-silent");
+      chip.addEventListener("click", () => selectCamera(view.camera_view_id, false));
+      return chip;
+    })) : null;
+  showDetail(image,
+    element("div", { class: "detail-title", text: site && site.views.length > 1 ? site.name : camera.camera_name }),
+    views,
+    badges.length ? element("div", { class: "detail-meta" }, badges) : null,
+    modelOpinion(camera),
+    factList(facts),
+    links,
+    charts);
+  loadSeries().then(() => { if (state.selectedCameraId === camera.camera_view_id) renderCameraCharts(camera); })
+    .catch(() => charts.replaceChildren(element("div", { class: "empty", text: "History could not be loaded." })));
+}
+
+/* What the pavement model sees in the camera's latest frame: the reading HCC computed with the baselines when there
+   is one (live_predictions.py), else the model run here in the browser on the same frame, dry baseline and crop.
+   The model downloads by itself the first time a camera needs it (about 55 MB, then cached by the browser). */
+function modelOpinion(camera) {
+  const entry = classifyBaseline(camera.camera_view_id);
+  const opinion = element("div", { class: "model-opinion" },
+    element("div", { class: "small-chart-label" }, [element("span", { text: "What the pavement model sees in the latest frame" })]));
+  const note = text => opinion.append(element("p", { class: "panel-note", text }));
+  if (!state.classifyBaselines) {
+    note("Loading the model's frames…");
+  } else if (!entry || !entry.frame) {
+    note("No frame of this camera is ready for the model yet.");
+  } else if (entry.prediction && CURRENT_READING_MODELS.includes(entry.prediction.model)) {
+    opinion.append(conditionBars(entry.prediction.probabilities));
+    note(`Frame of ${formatLocalTime(entry.captured_at_utc)}.`);
+  } else {
+    const result = element("div", { class: "model-opinion-result" });
+    const caption = `Frame of ${formatLocalTime(entry.captured_at_utc)}`;
+    opinion.append(result);
+    runClassifier({ target: result, loadImage: () => fetchBitmap(entry.frame), caption, sunElevation: entry.sun_elevation });
+  }
+  return opinion;
+}
+
+function loadSeries() {
+  if (!state.seriesRequest) state.seriesRequest = fetch(versioned("camera_series.json")).then(response => {
+    if (!response.ok) throw new Error(`camera_series.json: ${response.status}`);
+    return response.json();
+  }).then(series => { state.series = series; });
+  return state.seriesRequest;
+}
+
+function renderCameraCharts(camera) {
+  const container = document.getElementById("detail-charts");
+  const rows = (state.series.cameras[camera.camera_view_id] || []);
+  const seriesStart = parseUtc(state.series.series_start_utc);
+  const timeLabel = minutes => formatLocalTime(new Date(seriesStart.getTime() + minutes * 60000).toISOString(), true);
+  if (!rows.length) { container.replaceChildren(element("div", { class: "empty", text: "No frames with statistics yet." })); return; }
+  const hasFiveMinuteStation = camera.nearest_station_has_five_minute_reports === 1;
+  const hasRoadStation = Boolean(camera.road_station_id);
+  const column = name => state.series.columns.indexOf(name);   // by name, so an older export still charts correctly
+  const chartDefinitions = [];
+  if (hasRoadStation) chartDefinitions.push(
+    ["Road sensor pavement temperature (°F)", column("road_pavement_temperature_fahrenheit"), value => formatNumber(value, 1), null, false],
+    ["Road sensor air temperature (°F)", column("road_air_temperature_fahrenheit"), value => formatNumber(value, 1), null, false]);
+  if (hasFiveMinuteStation) chartDefinitions.push(["Airport visibility (miles)", column("linked_visibility_miles"), value => formatNumber(value, 1), [0, 10], true]);
+  const blocks = chartDefinitions.map(([label, columnIndex, formatValue, yDomain, stepped]) => {
+    const chartHolder = element("div");
+    lineChart(chartHolder, { points: rows.map(row => ({ x: row[0], y: row[columnIndex] })), formatValue, formatX: timeLabel, yDomain, stepped, color: "var(--series)" });
+    return element("div", {}, [element("div", { class: "small-chart-label" }, [element("span", { text: label }), element("span", { class: "mono", text: `${rows.length} frames` })]), chartHolder]);
+  });
+  container.replaceChildren(...blocks);
+}
+
+/* ------------------------------------------------------------ classify an image */
+/* The pavement model (model/study_all_frames.py: a frozen ConvNeXt-Tiny and a logistic regression on the lower
+   part of the frame, trained on every labeled image, day and night) runs in the visitor's browser with
+   onnxruntime-web, so a dropped image is never uploaded. pavement_backbone.onnx and pavement_heads.json come
+   from model/export_browser_model.py; each live I-80 camera's latest frame and the sun's elevation there from
+   model/dashboard_baselines.py (classify_baselines.json). A head may take the sun as well (headInput), and
+   a model may have a separate night head. The model loads with the page (preloadClassifier). */
+const CLASSIFIER_RUNTIME_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.min.js";
+const CLASSIFIER_RUNTIME_FILES = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/";
+const CLASSIFIER_BACKBONE_URL = "pavement_backbone.onnx";
+const CLASSIFIER_HEADS_URL = "pavement_heads.json";
+const CLASSIFY_BASELINES_URL = "classify_baselines.json";
+const CLASSIFIER_CLASS_NAMES = { dry: "Dry", wet: "Wet", snow: "Snow", compacted_snow: "Compacted snow", slush: "Slush",
+  ice: "Ice", drifted_snow: "Drifted snow" };
+/* prepare_pairs.load_working: every frame is first resized to 640 x 360; the model reads its lower region. */
+const CLASSIFIER_WORKING_SIZE = [640, 360];
+const CLASSIFIER_LOWER_REGION = [0.45, 0.92, 0, 1];   // top, bottom, left, right fractions
+/* live_predictions.py: below this sun elevation a frame is dark (the night head, when there is one); with no
+   elevation (an upload), the crop's mean brightness decides, and stands in for the sun (UNKNOWN_SUN). */
+const NIGHT_SUN_DEGREES = 5;
+const DARK_BRIGHTNESS = 60;
+const UNKNOWN_SUN = { day: 30, night: -20 };
+const CURRENT_READING_MODELS = ["frame_only", "night"];   // a reading from an older model is worked out again here
+
+function loadClassifierSession() {
+  if (!state.classifierRequest) {
+    state.classifierRequest = Promise.all([
+      new Promise((resolve, reject) => {
+        const script = element("script", { src: CLASSIFIER_RUNTIME_URL });
+        script.onload = resolve;
+        script.onerror = () => reject(new Error("the model runtime could not be downloaded"));
+        document.head.append(script);
+      }),
+      // not versioned(): the model rarely changes, so let the browser cache it
+      ...[CLASSIFIER_BACKBONE_URL, CLASSIFIER_HEADS_URL].map(url => fetch(url).then(response => {
+        if (response.status === 404) throw new Error("the pavement model is not published yet");
+        if (!response.ok) throw new Error(`the model could not be downloaded (${response.status})`);
+        return url.endsWith(".json") ? response.json() : response.arrayBuffer();
+      })),
+    ]).then(async ([, backbone, heads]) => {
+      ort.env.wasm.wasmPaths = CLASSIFIER_RUNTIME_FILES;
+      const loaded = { session: await ort.InferenceSession.create(backbone, { executionProviders: ["wasm"] }), heads };
+      state.classifierReady = true;
+      return loaded;
+    });
+    state.classifierRequest.catch(() => { state.classifierRequest = null; });  // the next image tries again
+  }
+  return state.classifierRequest;
+}
+async function loadClassifyBaselines() {
+  try {
+    const response = await fetch(versioned(CLASSIFY_BASELINES_URL));
+    const payload = response.ok ? await response.json() : { cameras: [] };
+    state.classifyBaselines = new Map(payload.cameras.map(entry => [entry.camera_view_id, entry]));
+  } catch (error) {
+    state.classifyBaselines = new Map();   // unreadable: every camera says no frame is ready
+  }
+}
+function classifyBaseline(cameraId) { return state.classifyBaselines ? state.classifyBaselines.get(cameraId) : undefined; }
+async function fetchBitmap(fileName) {
+  const response = await fetch(versioned(fileName));
+  if (!response.ok) throw new Error(`${fileName} could not be downloaded (${response.status})`);
+  return createImageBitmap(await response.blob());
+}
+/* The image at working size, then the crop box cut out of it (both as canvases). */
+function workingCanvas(image) {
+  const [width, height] = CLASSIFIER_WORKING_SIZE;
+  const canvas = element("canvas", { width, height });
+  const context = canvas.getContext("2d");
+  if (image.width === width && image.height === height) {
+    context.drawImage(image, 0, 0);
+  } else {
+    const pixels = resizedPixels(image, 0, 0, image.width, image.height, width, height);
+    context.putImageData(new ImageData(Uint8ClampedArray.from(pixels), width, height), 0, 0);
+  }
+  return canvas;
+}
+function cropBox(box) {
+  const [width, height] = CLASSIFIER_WORKING_SIZE;
+  const [top, bottom, left, right] = box;
+  return { x: Math.round(left * width), y: Math.round(top * height),
+    width: Math.round((right - left) * width), height: Math.round((bottom - top) * height) };
+}
+/* cv2.resize(..., INTER_AREA), as training resized every crop, as separable per-axis weights.
+   Shrinking both ways: output pixel i averages input [i * scale, (i + 1) * scale), partial pixels
+   weighted by their overlap. Otherwise OpenCV interpolates between two neighbors, with INTER_AREA's
+   own weights (sharper than bilinear). */
+function areaWeights(inputSize, outputSize, shrinking) {
+  const scale = inputSize / outputSize, weights = [];
+  for (let i = 0; i < outputSize; i++) {
+    if (shrinking) {
+      const start = i * scale, end = Math.min(inputSize, start + scale), taps = [];
+      for (let source = Math.floor(start); source < Math.ceil(end); source++) {
+        taps.push([source, (Math.min(end, source + 1) - Math.max(start, source)) / scale]);
+      }
+      weights.push(taps);
+    } else {
+      const source = Math.floor(i * scale);
+      let fraction = (i + 1) - (source + 1) * (outputSize / inputSize);
+      fraction = fraction <= 0 ? 0 : fraction - Math.floor(fraction);
+      weights.push([[Math.min(source, inputSize - 1), 1 - fraction], [Math.min(source + 1, inputSize - 1), fraction]]);
+    }
+  }
+  return weights;
+}
+/* RGBA pixels of source's (x, y, sourceWidth, sourceHeight) region resized to width x height. */
+function resizedPixels(source, x, y, sourceWidth, sourceHeight, width, height) {
+  const canvas = element("canvas", { width: sourceWidth, height: sourceHeight });
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  context.drawImage(source, x, y, sourceWidth, sourceHeight, 0, 0, sourceWidth, sourceHeight);
+  const pixels = context.getImageData(0, 0, sourceWidth, sourceHeight).data;
+  const shrinking = width <= sourceWidth && height <= sourceHeight;
+  const columns = areaWeights(sourceWidth, width, shrinking), rows = areaWeights(sourceHeight, height, shrinking);
+  const across = new Float32Array(sourceHeight * width * 3);
+  for (let row = 0; row < sourceHeight; row++) {
+    for (let column = 0; column < width; column++) {
+      for (const [source, weight] of columns[column]) {
+        const from = (row * sourceWidth + source) * 4, to = (row * width + column) * 3;
+        across[to] += weight * pixels[from]; across[to + 1] += weight * pixels[from + 1]; across[to + 2] += weight * pixels[from + 2];
+      }
+    }
+  }
+  if (!shrinking) return interpolatedPixels(pixels, sourceWidth, sourceHeight, width, height, columns, rows);
+  const result = new Float32Array(width * height * 4);
+  for (let row = 0; row < height; row++) {
+    for (const [source, weight] of rows[row]) {
+      for (let column = 0; column < width; column++) {
+        const from = (source * width + column) * 3, to = (row * width + column) * 4;
+        result[to] += weight * across[from]; result[to + 1] += weight * across[from + 1]; result[to + 2] += weight * across[from + 2];
+      }
+    }
+  }
+  // Opaque: workingCanvas draws these pixels, and a canvas drops the color of transparent ones
+  // (every uploaded image larger than 640 x 360 became black, so the model always saw the same picture).
+  for (let alpha = 3; alpha < result.length; alpha += 4) result[alpha] = 255;
+  return result.map(value => Math.min(255, Math.max(0, Math.round(value))));   // training resized 8-bit pictures
+}
+/* OpenCV's two-neighbor resize of 8-bit pictures in its own fixed-point arithmetic (11-bit weights;
+   the vertical step drops low bits before rounding, as its vectorized code does), so the browser's pixels match training's exactly. */
+function interpolatedPixels(pixels, sourceWidth, sourceHeight, width, height, columns, rows) {
+  const fixed = taps => taps.map(([source, weight]) => [source, Math.round(weight * 2048)]);
+  const columnTaps = columns.map(fixed), rowTaps = rows.map(fixed);
+  const across = new Int32Array(sourceHeight * width * 3);
+  for (let row = 0; row < sourceHeight; row++) {
+    for (let column = 0; column < width; column++) {
+      const to = (row * width + column) * 3;
+      for (const [source, weight] of columnTaps[column]) {
+        const from = (row * sourceWidth + source) * 4;
+        across[to] += weight * pixels[from]; across[to + 1] += weight * pixels[from + 1]; across[to + 2] += weight * pixels[from + 2];
+      }
+    }
+  }
+  const result = new Uint8ClampedArray(width * height * 4);
+  for (let row = 0; row < height; row++) {
+    const [[row0, weight0], [row1, weight1]] = rowTaps[row];
+    for (let column = 0; column < width; column++) {
+      const to = (row * width + column) * 4;
+      for (let channel = 0; channel < 3; channel++) {
+        const upper = across[(row0 * width + column) * 3 + channel], lower = across[(row1 * width + column) * 3 + channel];
+        result[to + channel] = ((Math.floor((upper >> 4) * weight0 / 65536) + Math.floor((lower >> 4) * weight1 / 65536) + 2) >> 2);
+      }
+      result[to + 3] = 255;
+    }
+  }
+  return result;
+}
+/* train.Embedder: height 224, width in proportion (224 to 672), RGB, ImageNet normalization. */
+function backboneInput(working, box, heads) {
+  const crop = cropBox(box);
+  const height = heads.input_height;
+  const width = Math.min(heads.maximum_width, Math.max(height, Math.round(crop.width * height / crop.height)));
+  const pixels = resizedPixels(working, crop.x, crop.y, crop.width, crop.height, width, height);
+  const planeSize = width * height, data = new Float32Array(3 * planeSize);
+  for (let i = 0; i < planeSize; i++) {
+    for (let channel = 0; channel < 3; channel++) {
+      data[channel * planeSize + i] = (pixels[i * 4 + channel] / 255 - heads.mean[channel]) / heads.std[channel];
+    }
+  }
+  return new ort.Tensor("float32", data, [1, 3, height, width]);
+}
+async function backboneFeatures(session, input) {
+  const output = await session.run({ input });
+  return Float32Array.from(output.features.data);
+}
+function softmax(logits) {
+  const largest = Math.max(...logits);
+  const exponents = logits.map(value => Math.exp(value - largest));
+  const total = exponents.reduce((sum, value) => sum + value, 0);
+  return exponents.map(value => value / total);
+}
+/* The scikit-learn pipeline: StandardScaler, then multinomial logistic regression (predict_proba). */
+function headProbabilities(head, features) {
+  const standardized = features.map((value, index) => (value - head.mean[index]) / head.scale[index]);
+  return softmax(head.coefficients.map((row, classIndex) =>
+    row.reduce((sum, weight, index) => sum + weight * standardized[index], head.intercepts[classIndex])));
+}
+function showClassifierStatus(target, previews, message, isError = false) {
+  target.replaceChildren(...[previews,
+    element("p", { class: isError ? "classify-status is-error" : "classify-status", text: message })].filter(Boolean));
+}
+/* One picture with its caption. */
+function classifyFigure(source, label, note) {
+  const picture = element("div", { class: "classify-figure-picture" },
+    source instanceof HTMLElement ? source : element("img", { src: source, alt: label }));
+  return element("figure", { class: "classify-figure" }, [picture,
+    element("figcaption", {}, [element("strong", { text: label }), note ? element("span", { text: note }) : null])]);
+}
+function classifyPreviews(frameSource) {
+  return element("div", { class: "classify-previews" }, [classifyFigure(frameSource, "Your image")]);
+}
+/* Every condition with the model's probability, most likely first: [[class, probability], ...]. */
+function conditionBars(probabilities, compact = false) {
+  const rows = Object.entries(probabilities).sort((a, b) => b[1] - a[1]);
+  return element("div", { class: compact ? "classify-bars is-compact" : "classify-bars" }, rows.map(([name, probability], index) =>
+    element("div", { class: index === 0 ? "classify-bar-row is-best" : "classify-bar-row" }, [
+      element("span", { text: CLASSIFIER_CLASS_NAMES[name] || name }),
+      element("div", { class: "classify-bar-track" }, element("div", { class: "classify-bar-fill", style: `width:${(probability * 100).toFixed(1)}%` })),
+      element("span", { class: "number", text: `${(probability * 100).toFixed(compact ? 0 : 1)}%` }),
+    ])));
+}
+function showClassifierResult(target, previews, caption, head, probabilities) {
+  const best = probabilities.indexOf(Math.max(...probabilities));
+  target.replaceChildren(...[previews,
+    element("div", { class: "classify-verdict" }, [
+      element("span", { class: "eyebrow", text: "Road looks" }),
+      element("span", { class: "classify-class", text: CLASSIFIER_CLASS_NAMES[head.classes[best]] || head.classes[best] }),
+      element("span", { class: "classify-confidence number", text: `${Math.round(probabilities[best] * 100)}% confidence` }),
+    ]),
+    conditionBars(Object.fromEntries(head.classes.map((name, index) => [name, probabilities[index]]))),
+    element("p", { class: "panel-note", text: caption })].filter(Boolean));
+}
+/* live_predictions.head_input: the vector a head was trained on (the features, and maybe the sun). */
+function headInput(head, features, sunElevation) {
+  const night = sunElevation < NIGHT_SUN_DEGREES ? 1 : 0;
+  const sun = Math.min(60, Math.max(-20, sunElevation)) / 60;
+  if (head.inputs === "features+sun") return [...features, sun, night];
+  if (head.inputs === "features+night_features+sun") return [...features, ...features.map(value => value * night), sun];
+  return Array.from(features);
+}
+/* The crop's mean brightness (HSV value: the largest of red, green and blue), 0 to 255, as OpenCV gives it. */
+function cropBrightness(working, box) {
+  const crop = cropBox(box);
+  const pixels = working.getContext("2d").getImageData(crop.x, crop.y, crop.width, crop.height).data;
+  let total = 0;
+  for (let i = 0; i < pixels.length; i += 4) total += Math.max(pixels[i], pixels[i + 1], pixels[i + 2]);
+  return total / (pixels.length / 4);
+}
+/* Runs the model and draws its result into target. loadImage resolves to something drawImage accepts;
+   sunElevation is the sun's elevation when the frame was taken (degrees), or undefined for an upload.
+   Only the newest request may draw its result. */
+async function runClassifier({ target, previews = null, loadImage, caption, sunElevation }) {
+  const run = state.classifierRun = (state.classifierRun || 0) + 1;
+  showClassifierStatus(target, previews, state.classifierReady ? "Classifying…" : "Loading the model (about 55 MB, first time only)…");
+  try {
+    const [image, { session, heads }] = await Promise.all([loadImage(), loadClassifierSession()]);
+    if (run !== state.classifierRun) return;
+    showClassifierStatus(target, previews, "Classifying…");
+    const working = workingCanvas(image);
+    let sun = sunElevation;
+    if (typeof sun !== "number") sun = cropBrightness(working, CLASSIFIER_LOWER_REGION) >= DARK_BRIGHTNESS ? UNKNOWN_SUN.day : UNKNOWN_SUN.night;
+    const head = heads.heads[sun < NIGHT_SUN_DEGREES && heads.heads.night ? "night" : "frame_only"];
+    const features = await backboneFeatures(session, backboneInput(working, CLASSIFIER_LOWER_REGION, heads));
+    const probabilities = headProbabilities(head, headInput(head, features, sun));
+    if (run === state.classifierRun) showClassifierResult(target, previews, caption, head, probabilities);
+  } catch (error) {
+    if (run === state.classifierRun) showClassifierStatus(target, previews, `Could not classify this image: ${error.message || error}.`, true);
+  }
+}
+/* An uploaded image (classify page): no camera, so no sun elevation; its brightness says day or night. */
+function classifyImage(file) {
+  const target = document.getElementById("classify-result");
+  if (!file || !file.type.startsWith("image/")) { showClassifierStatus(target, null, "That file is not an image. Try a JPEG or PNG.", true); return; }
+  const preview = element("img", { src: URL.createObjectURL(file), alt: `Your image: ${file.name}` });
+  // createImageBitmap decodes off-screen, so it also finishes in a background tab.
+  runClassifier({ target, previews: classifyPreviews(preview), loadImage: () => createImageBitmap(file),
+    caption: file.name });
+}
+/* The condition the model rates most likely for a camera's latest frame, or "not_judged" (no reading yet). */
+function liveCondition(camera) {
+  const entry = classifyBaseline(camera.camera_view_id);
+  if (!entry || !entry.prediction || !CURRENT_READING_MODELS.includes(entry.prediction.model)) return "not_judged";
+  return Object.entries(entry.prediction.probabilities).sort((a, b) => b[1] - a[1])[0][0];
+}
+/* ------------------------------------------------------------ latest photos: filters */
+/* Four filters above the latest photos, combined with "and": the highway, the model's road reading and the nearest
+   airport's weather (dropdowns of checkboxes; ticked options in one dropdown combine with "or"), and an area drawn on the map. */
+const HIGHWAY_FILTERS = [["i80", "I-80"], ["interstate", "Other interstates"], ["us", "US highways"], ["state", "State highways"]];
+/* The 511 road names are "I-80", "US 77", "NE 2". */
+function highwayOf(camera) {
+  const road = camera.road_name || "";
+  if (road === "I-80") return "i80";
+  if (road.startsWith("I-")) return "interstate";
+  if (road.startsWith("US ")) return "us";
+  if (road.startsWith("NE ")) return "state";
+  return null;
+}
+const WEATHER_FILTERS = [["snowing", "Snowing"], ["freezing_rain", "Freezing rain or sleet"], ["raining", "Raining"],
+  ["fog", "Fog or low visibility"], ["freezing", "At or below freezing"]];
+const WEATHER_REPORT_MAXIMUM_HOURS = 2;      // an older airport report says nothing about now
+const LOW_VISIBILITY_MILES = 3;
+const WARM_FOR_WINTER_FAHRENHEIT = 40;      // a winter reading above this air temperature is worth a second look
+function freshReport(report) {
+  return Boolean(report && report.observed_at_utc) && Date.now() - parseUtc(report.observed_at_utc).getTime() <= WEATHER_REPORT_MAXIMUM_HOURS * 3600000;
+}
+function nearestAirport(camera) {
+  return camera.nearest_station_id && state.stationsById ? state.stationsById.get(camera.nearest_station_id) : null;
+}
+function airTemperature(camera) {
+  const station = nearestAirport(camera), temperature = station && station.latest_temperature;
+  return freshReport(temperature) && temperature.air_temperature_fahrenheit !== null ? temperature.air_temperature_fahrenheit : null;
+}
+/* The WEATHER_FILTERS that the camera's nearest airport reports now (none when its latest report is old). */
+function cameraWeather(camera) {
+  const found = new Set(), station = nearestAirport(camera), latest = station && station.latest;
+  if (freshReport(latest)) {
+    // METAR present-weather groups, without intensity, and without "in the vicinity" (VC) groups
+    const tokens = (latest.raw_present_weather_codes || "").split(/\s+/).filter(group => group && !group.includes("VC"))
+      .map(group => group.replace(/^[-+]/, "").match(/.{2}/g) || []);
+    const has = code => tokens.some(group => group.includes(code));
+    const freezingRain = tokens.some(group => group.includes("PL") || (group.includes("FZ") && (group.includes("RA") || group.includes("DZ"))));
+    if (["snow", "snow_grains"].includes(latest.precipitation_type) || has("SN") || has("SG")) found.add("snowing");
+    if (freezingRain) found.add("freezing_rain");
+    if (!freezingRain && (["rain", "drizzle"].includes(latest.precipitation_type) || has("RA") || has("DZ"))) found.add("raining");
+    if (has("FG") || has("BR") || (latest.visibility_miles !== null && latest.visibility_miles < LOW_VISIBILITY_MILES)) found.add("fog");
+  }
+  const air = airTemperature(camera);
+  if (air !== null && air <= 32) found.add("freezing");
+  return found;
+}
+/* The camera's picture and its airport tell different stories: a dry road while the airport reports snow or
+   freezing rain, or a winter reading on a warm day. Either the model is wrong (a frame worth labeling) or the
+   weather at the camera differs from the airport's. */
+function cameraAndAirportDisagree(camera) {
+  const reading = liveCondition(camera);
+  if (reading === "not_judged") return false;
+  const weather = cameraWeather(camera), air = airTemperature(camera);
+  return (reading === "dry" && (weather.has("snowing") || weather.has("freezing_rain")))
+    || (WINTER_CONDITIONS.includes(reading) && air !== null && air > WARM_FOR_WINTER_FAHRENHEIT);
+}
+function liveFilters() {
+  if (!state.liveFilters) state.liveFilters = { highway: new Set(), reading: new Set(), weather: new Set(), disagree: false };
+  return state.liveFilters;
+}
+/* Whether a camera passes every filter, leaving out the one named in skip (for that dropdown's counts). */
+function passesLiveFilters(camera, skip = null) {
+  const filters = liveFilters();
+  if (skip !== "highway" && filters.highway.size && !filters.highway.has(highwayOf(camera))) return false;
+  if (skip !== "reading" && filters.reading.size && !filters.reading.has(liveCondition(camera))) return false;
+  if (skip !== "weather" && filters.weather.size && ![...cameraWeather(camera)].some(name => filters.weather.has(name))) return false;
+  if (skip !== "disagree" && filters.disagree && !cameraAndAirportDisagree(camera)) return false;
+  if (skip !== "area" && state.mapArea && !cameraInArea(camera, state.mapArea)) return false;
+  return true;
+}
+/* A dropdown of checkboxes: options are [value, text, count]; the button names what is ticked. */
+function filterDropdown(key, label, options, isTicked, toggle, extra = []) {
+  const ticked = options.filter(([value]) => isTicked(value)).map(([, text]) => text);
+  const active = ticked.length > 0 || extra.some(item => item.active);
+  const summaryText = ticked.length === 1 && !extra.some(item => item.active) ? `${label}: ${ticked[0]}`
+    : active ? `${label}: ${ticked.length + extra.filter(item => item.active).length} picked` : label;
+  const dropdown = element("details", { class: active ? "filter-dropdown is-active" : "filter-dropdown", "data-filter": key });
+  if (state.openLiveFilter === key) dropdown.open = true;
+  dropdown.addEventListener("toggle", () => {
+    if (dropdown.open) {
+      state.openLiveFilter = key;
+      document.querySelectorAll(".filter-dropdown[open]").forEach(other => { if (other !== dropdown) other.open = false; });
+    } else if (state.openLiveFilter === key) state.openLiveFilter = null;
+  });
+  const checkbox = (text, count, checked, onChange) => {
+    const input = element("input", { type: "checkbox" });
+    input.checked = checked;
+    input.addEventListener("change", onChange);
+    return element("label", { class: "filter-option" }, [input, element("span", { text }), element("span", { class: "filter-count number", text: formatNumber(count) })]);
+  };
+  const menu = element("div", { class: "filter-menu" }, [
+    ...options.map(([value, text, count]) => checkbox(text, count, isTicked(value), () => toggle(value))),
+    ...extra.map(item => [element("hr", { class: "filter-rule" }), checkbox(item.text, item.count, item.active, item.toggle)]).flat(),
+  ]);
+  dropdown.append(element("summary", { class: "filter-button" }, [element("span", { text: summaryText })]), menu);
+  return dropdown;
+}
+function renderLiveFilters(cameras) {
+  const filters = liveFilters(), holder = document.getElementById("live-filters");
+  const countWhere = (skip, test) => cameras.filter(camera => passesLiveFilters(camera, skip) && test(camera)).length;
+  const toggleIn = set => value => { set.has(value) ? set.delete(value) : set.add(value); renderLiveCameras(); };
+  const readings = [...Object.keys(CLASSIFIER_CLASS_NAMES), "not_judged"]
+    .filter(name => filters.reading.has(name) || cameras.some(camera => liveCondition(camera) === name))
+    .map(name => [name, name === "not_judged" ? "No reading yet" : CLASSIFIER_CLASS_NAMES[name], countWhere("reading", camera => liveCondition(camera) === name)]);
+  const highways = HIGHWAY_FILTERS.map(([name, text]) => [name, text, countWhere("highway", camera => highwayOf(camera) === name)])
+    .filter(([name, , count]) => count || filters.highway.has(name));
+  const weather = WEATHER_FILTERS.map(([name, text]) => [name, text, countWhere("weather", camera => cameraWeather(camera).has(name))]);
+  const disagree = { text: "Camera and airport disagree", active: filters.disagree, count: countWhere("disagree", cameraAndAirportDisagree),
+    toggle: () => { filters.disagree = !filters.disagree; renderLiveCameras(); } };
+  const parts = [
+    filterDropdown("highway", "Highway", highways, value => filters.highway.has(value), toggleIn(filters.highway)),
+    filterDropdown("reading", "Road reading", readings, value => filters.reading.has(value), toggleIn(filters.reading)),
+    filterDropdown("weather", "Weather", weather, value => filters.weather.has(value), toggleIn(filters.weather), [disagree]),
+  ];
+  if (state.mapArea) {
+    const inArea = cameras.filter(camera => cameraInArea(camera, state.mapArea)).length;
+    const chip = element("button", { class: "filter-button is-active", type: "button", title: "Show cameras anywhere on the map",
+      "aria-label": `Clear the map area (${inArea} cameras)` }, [element("span", { text: `Map area: ${formatNumber(inArea)} cameras` }), element("span", { class: "filter-clear", "aria-hidden": "true", text: "×" })]);
+    chip.addEventListener("click", () => setMapArea(null));
+    parts.push(chip);
+  } else {
+    parts.push(element("span", { class: "filter-hint", text: "Select area on the map (or Shift-drag) to show one part of the state." }));
+  }
+  const anyActive = filters.highway.size || filters.reading.size || filters.weather.size || filters.disagree || state.mapArea;
+  const shown = cameras.filter(camera => passesLiveFilters(camera)).length;
+  const status = element("div", { class: "filter-status" }, [element("span", { text: `${formatNumber(shown)} of ${formatNumber(cameras.length)} cameras` })]);
+  if (anyActive) {
+    const clear = element("button", { class: "link-button", type: "button", text: "Clear all" });
+    clear.addEventListener("click", () => {
+      filters.highway.clear(); filters.reading.clear(); filters.weather.clear(); filters.disagree = false; state.openLiveFilter = null;
+      setMapArea(null);
+    });
+    status.append(clear);
+  }
+  holder.replaceChildren(element("div", { class: "filter-bar" }, parts), status);
+}
+/* An area of the map ({x0, y0, x1, y1} in map units), or null for the whole map. Kept as a place, not a list of
+   cameras, so a camera added later inside it counts too. */
+function cameraInArea(camera, area) {
+  if (camera.latitude === null || camera.longitude === null) return false;
+  const x = mapX(camera.longitude), y = mapY(camera.latitude);
+  return x >= area.x0 && x <= area.x1 && y >= area.y0 && y <= area.y1;
+}
+function setMapArea(area) {
+  state.mapArea = area || null;
+  applyMapArea();
+  setMapSelecting(Boolean(state.mapSelecting));   // the button's name: Select area or New area
+  renderLiveCameras();
+}
+function applyMapArea() {
+  const svg = document.querySelector("#map-canvas svg"), area = state.mapArea;
+  if (!svg) return;
+  svg.classList.toggle("has-area", Boolean(area));
+  for (const site of cameraSites().values()) {
+    const dot = svg.querySelector(`.camera-dot[data-site="${CSS.escape(site.key)}"]`);
+    const outside = Boolean(area) && !site.views.some(camera => cameraInArea(camera, area));
+    if (dot) dot.closest(".camera-site").classList.toggle("is-outside-area", outside);
+  }
+  svg.querySelector(".map-area-shown")?.remove();   // the chosen area stays drawn, under the marks
+  if (area) svg.insertBefore(svgElement("rect", { class: "map-area-shown", x: area.x0, y: area.y0, width: area.x1 - area.x0, height: area.y1 - area.y0 }),
+    svg.querySelector(".map-mark"));
+  const clear = document.getElementById("map-area-clear");
+  if (clear) {
+    const count = area ? state.summary.cameras.filter(camera => !camera.is_silent && cameraInArea(camera, area)).length : 0;
+    clear.hidden = !area;
+    clear.replaceChildren(`${formatNumber(count)} camera${count === 1 ? "" : "s"} in area`, element("span", { class: "filter-clear", "aria-hidden": "true", text: "×" }));
+    clear.setAttribute("aria-label", `Clear the map area (${count} cameras)`);
+  }
+}
+function showAreaHint(text) {
+  const hint = document.getElementById("map-area-hint");
+  if (!hint) return;
+  hint.textContent = text || "";
+  hint.hidden = !text;
+}
+function setMapSelecting(on) {
+  state.mapSelecting = on;
+  if (!on && state.cancelAreaDrag) state.cancelAreaDrag();
+  const button = document.getElementById("map-select-area");
+  if (button) {
+    button.setAttribute("aria-pressed", String(on));
+    button.textContent = on ? "Cancel" : state.mapArea ? "New area" : "Select area";
+  }
+  const svg = document.querySelector("#map-canvas svg");
+  if (svg) svg.classList.toggle("is-selecting", on);
+  if (on) { closeMapChooser(); hideTooltip(); }
+  showAreaHint(on ? "Drag a box around the cameras you want (Esc or Cancel to stop)." : null);
+}
+
+/* Every camera's latest photo under the map; a click opens the camera in the sidebar. */
+function renderLiveCameras() {
+  // Silent cameras (no new frame in 60 minutes) are left out: their "latest" frame can be days old.
+  const cameras = state.summary.cameras.filter(camera => camera.latest_captured_at_utc && !camera.is_silent)
+    .sort((a, b) => a.longitude - b.longitude);
+  renderLiveFilters(cameras);
+  const shown = cameras.filter(camera => passesLiveFilters(camera));
+  const tiles = document.getElementById("classify-camera-tiles");
+  tiles.replaceChildren(...shown.map(camera => {
+    const image = element("div", { class: "tile-image" });
+    applyThumbnail(image, camera);
+    const entry = classifyBaseline(camera.camera_view_id);
+    const reading = liveCondition(camera);   // the model's reading as the badge
+    const badge = reading === "not_judged" ? element("span", { class: "badge badge-muted", text: "No reading yet" })
+      : element("span", { class: "badge", text: CLASSIFIER_CLASS_NAMES[reading] });
+    const tile = element("button", { class: camera.camera_view_id === state.selectedCameraId ? "tile is-selected" : "tile", type: "button",
+      "data-camera": camera.camera_view_id, "aria-label": `Show ${camera.camera_name} on the map` }, [image,
+      element("div", { class: "tile-body" }, [
+        element("div", { class: "tile-name", text: camera.camera_name }),
+        element("div", { class: "tile-meta" }, [badge, formatAge(camera.latest_captured_at_utc)]),
+        reading !== "not_judged" ? conditionBars(entry.prediction.probabilities, true) : null,
+      ])]);
+    tile.addEventListener("click", () => selectCamera(camera.camera_view_id));
+    return tile;
+  }));
+  if (!cameras.length) tiles.replaceChildren(element("div", { class: "empty", text: "No camera has sent a frame in the last hour." }));
+  else if (!shown.length) tiles.replaceChildren(element("div", { class: "empty", text: "No camera matches these filters." }));
+  limitWithShowMore(tiles, tiles, { initialCount: 12, stepCount: 24, noun: "cameras" });
+}
+/* The classify page starts downloading the model as soon as it opens, so it is ready by the time an image is dropped. */
+function preloadClassifier() {
+  const status = document.querySelector("#classify-result .classify-status");
+  const say = text => { if (status && status.isConnected) status.textContent = text; };
+  say("Loading the model (about 55 MB, first time only)…");
+  loadClassifierSession().then(() => say("The model is ready. Drop an image to see its reading."),
+    error => say(`The model could not be loaded: ${error.message || error}. It will try again when you drop an image.`));
+}
+function bindClassifier() {
+  const dropZone = document.getElementById("classify-drop"), fileInput = document.getElementById("classify-input");
+  fileInput.addEventListener("change", () => { classifyImage(fileInput.files[0]); fileInput.value = ""; });
+  for (const name of ["dragenter", "dragover"]) dropZone.addEventListener(name, event => { event.preventDefault(); dropZone.classList.add("is-dragging"); });
+  for (const name of ["dragleave", "drop"]) dropZone.addEventListener(name, () => dropZone.classList.remove("is-dragging"));
+  dropZone.addEventListener("drop", event => { event.preventDefault(); classifyImage(event.dataTransfer.files[0]); });
+}
+
+/* ------------------------------------------------------------ wiring */
+function initialCameraId() {
+  const fromHash = location.hash.slice(1);
+  if (fromHash && cameraById(fromHash)) return fromHash;
+  const interstateCameras = state.summary.cameras.filter(camera => camera.is_on_interstate_80 && camera.frame_count > 0 && camera.nearest_station_id);
+  const pool = interstateCameras.length ? interstateCameras : state.summary.cameras;
+  return pool.sort((a, b) => b.frame_count - a.frame_count || a.longitude - b.longitude)[Math.floor(pool.length / 2)].camera_view_id;
+}
+
+/* Offer a reload when a newer export has been written (version.json changes). */
+const VERSION_CHECK_MILLISECONDS = 120000;
+function showUpdateBar() { document.getElementById("update-bar").hidden = false; }
+async function checkForNewData() {
+  try {
+    const response = await fetch(`version.json?v=${Date.now()}`);
+    if (!response.ok) return;
+    const version = await response.json();
+    if (state.summary && version.generated_at_utc !== state.summary.generated_at_utc) showUpdateBar();
+  } catch (error) { /* offline or not published yet: try again later */ }
+}
+
+async function start() {
+  if (PAGE === "classify") { bindClassifier(); preloadClassifier(); return; }   // an upload needs no data bundle
+  document.getElementById("update-bar-button").addEventListener("click", () => location.reload());
+  setInterval(checkForNewData, VERSION_CHECK_MILLISECONDS);
+  if (PAGE === "map") {
+    bindMapZoomButtons();
+    window.addEventListener("hashchange", () => { const cameraId = location.hash.slice(1); if (cameraById(cameraId)) selectCamera(cameraId); });
+    setUpMapLegend();
+  }
+  try {
+    const response = await fetch(`summary.json?v=${Date.now()}`);
+    if (!response.ok) throw new Error(`summary.json: ${response.status}`);
+    state.summary = await response.json();
+  } catch (error) {
+    document.getElementById("updated-label").textContent = `The data could not be loaded (${error.message}). Reload the page to try again.`;
+    return;
+  }
+  renderStatus();
+  document.getElementById("footer").textContent = "University of Nebraska–Lincoln senior design. Camera frames from Nebraska 511; weather from the Iowa Environmental Mesonet.";
+  if (PAGE === "overview") { renderOverviewFigures(); return; }
+  renderMap();
+  renderLiveCameras();
+  loadClassifyBaselines().then(() => {
+    renderLiveCameras();
+    if (state.selectedCameraId) renderCameraDetail(cameraById(state.selectedCameraId));
+  });
+  // A camera in the address opens in the sidebar. The default camera is not written into the address, or every
+  // reload (including the newer-data Reload button) would find a camera there.
+  selectCamera(initialCameraId(), false, false);
+}
+start();
+</script>

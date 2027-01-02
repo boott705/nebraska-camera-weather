@@ -1,0 +1,2059 @@
+<!doctype html>
+<html lang="en" data-page="overview">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebraska Camera Weather</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --ground: #f2f5f1;
+  --surface: #ffffff;
+  --surface-sunken: #e8ede7;
+  --ink: #16211b;
+  --muted: #56645b;
+  --faint: #8a968e;
+  --line: #d8e0da;
+  --accent: #1d6a45;          /* highway guide-sign green */
+  --accent-soft: #dcebe2;
+  --on-accent: #ffffff;
+  --series: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-muted: #b9c3bc;
+  --road-interstate: #7e8b83;
+  --road-us: #b3bdb6;
+  --county-line: #bcc6bf;
+  --good: #2f8a57;
+  --warning: #b7791f;      /* amber LED message-sign text */
+  --critical: #c2413b;
+  --shadow: 0 1px 2px rgba(22, 33, 27, .06), 0 4px 16px rgba(22, 33, 27, .05);
+  --display: "Overpass", "Highway Gothic", "Arial Narrow", system-ui, sans-serif;
+  --mono: "Overpass Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ground: #0f1512; --surface: #171f1a; --surface-sunken: #111814; --ink: #e9efeb; --muted: #a2afa7;
+    --faint: #6f7c74; --line: #28332c; --accent: #3fa874; --accent-soft: #1d3326; --on-accent: #07120c;
+    --series: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-muted: #3d4943; --road-interstate: #7c8a81; --road-us: #45514a; --county-line: #2e3a33;
+    --good: #45b075; --warning: #d49a3a; --critical: #e0635d; --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #0f1512; --surface: #171f1a; --surface-sunken: #111814; --ink: #e9efeb; --muted: #a2afa7;
+  --faint: #6f7c74; --line: #28332c; --accent: #3fa874; --accent-soft: #1d3326; --on-accent: #07120c;
+  --series: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-muted: #3d4943; --road-interstate: #7c8a81; --road-us: #45514a; --county-line: #2e3a33;
+  --good: #45b075; --warning: #d49a3a; --critical: #e0635d; --shadow: none;
+}
+* { box-sizing: border-box; }
+body { background: var(--ground); color: var(--ink); font: 15px/1.5 var(--display); margin: 0; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--series); outline-offset: 2px; }
+.number, .mono, td.number { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: 20px; }
+
+/* top bar */
+.top-bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--accent); color: var(--on-accent); }
+.top-bar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding-block: 10px; }
+.brand { font-weight: 800; font-size: 18px; letter-spacing: .01em; display: flex; align-items: center; gap: 10px; }
+.brand-mark { width: 26px; height: 26px; border: 2px solid currentColor; border-radius: 5px; display: grid; place-items: center; font-size: 12px; }
+.top-nav { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-left: auto; }
+.top-nav a { color: var(--on-accent); text-decoration: none; font-weight: 600; font-size: 14px; opacity: .88; }
+.top-nav a:hover { opacity: 1; text-decoration: underline; }
+.top-nav a[aria-current="page"] { opacity: 1; box-shadow: inset 0 -2px 0 currentColor; }
+a.brand { color: inherit; text-decoration: none; }
+.top-bar .labeler:empty { display: none; }
+
+/* status strip */
+.status-strip { background: var(--surface); border-bottom: 1px solid var(--line); }
+.status-strip .wrap { padding-block: 8px; }
+.updated { font-size: 13px; color: var(--muted); }
+.updated.is-stale { color: var(--ink); font-weight: 600; }
+.updated.is-stale::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--warning); margin-right: 8px; vertical-align: 1px; }
+
+main { display: grid; gap: 44px; padding-block: 28px 64px; }
+section { scroll-margin-top: 80px; display: grid; gap: 16px; }
+h2 { font-size: 24px; font-weight: 800; margin: 0; text-wrap: balance; }
+h3 { font-size: 15px; font-weight: 700; margin: 0; }
+.section-lede { color: var(--muted); margin: -8px 0 0; max-width: 72ch; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; box-shadow: var(--shadow); min-width: 0; }
+.panel-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
+.panel-note { font-size: 13px; color: var(--muted); }
+
+/* figures */
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.figure { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.figure-value { font-family: var(--mono); font-size: 26px; font-weight: 600; line-height: 1.2; }
+.figure-label { font-size: 13px; color: var(--muted); }
+
+/* charts */
+.chart { width: 100%; height: auto; display: block; overflow: visible; }
+.chart text { fill: var(--muted); font: 11px var(--mono); }
+.chart .axis-line { stroke: var(--line); }
+.chart .grid-line { stroke: var(--line); stroke-dasharray: 2 3; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); margin-top: 6px; }
+.legend-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.tooltip { position: fixed; z-index: 50; pointer-events: none; background: var(--ink); color: var(--ground); font: 12px/1.4 var(--mono); padding: 6px 8px; border-radius: 6px; max-width: 280px; }
+.empty { color: var(--faint); font-size: 14px; padding: 18px 0; }
+
+/* map + detail */
+.map-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .map-layout { grid-template-columns: 1fr; } }
+.map svg { width: 100%; height: auto; display: block; }
+.map-frame { position: relative; }
+.map svg { touch-action: pan-y; user-select: none; }
+.map svg.is-zoomed { cursor: grab; touch-action: none; }
+.map svg.is-dragging { cursor: grabbing; }
+.map .state-shape { vector-effect: non-scaling-stroke; }
+.map-zoom { position: absolute; top: 8px; right: 8px; display: grid; gap: 4px; }
+.map-zoom-button { width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--faint); background: var(--surface); color: var(--ink);
+  font: 600 18px/1 inherit; cursor: pointer; box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.map-zoom-button:hover:not(:disabled), .map-zoom-button:focus-visible { background: var(--surface-sunken); }
+.map-zoom-button:disabled { opacity: .4; cursor: default; }
+.map-zoom-button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.map svg.is-selecting { cursor: crosshair; touch-action: none; }
+.map-area-tools { position: absolute; left: 8px; bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: calc(100% - 60px); }
+.map-area-button, .map-area-clear { font: inherit; font-size: 13px; font-weight: 700; height: 32px; padding: 0 12px; border-radius: 6px;
+  border: 1px solid var(--faint); background: var(--surface); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.map-area-button:hover, .map-area-clear:hover { background: var(--surface-sunken); }
+.map-area-button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.map-area-clear { border-color: var(--accent); }
+.map-area-hint { font-size: 13px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+@media (max-width: 640px) { .map-area-tools { position: static; margin-top: 8px; max-width: none; } }   /* phones: below the map, not over it */
+.map .map-area-shown { fill: var(--accent-soft); fill-opacity: .35; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.map .map-area-box { fill: var(--accent-soft); fill-opacity: .5; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.map .camera-site.is-outside-area { opacity: .25; }
+.map .state-shape { fill: var(--surface-sunken); stroke: var(--faint); stroke-width: 1.2; }
+.map .road { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.map .county-lines { fill: none; stroke: var(--county-line); stroke-width: 0.8; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.map .road.is-us { stroke: var(--road-us); stroke-width: 1.3; }
+.map .road.is-interstate { stroke: var(--road-interstate); stroke-width: 2.6; }
+.map .camera-dot { cursor: pointer; fill: var(--series); stroke: var(--surface); stroke-width: 1; }
+.map .camera-dot.is-silent { fill: var(--warning); }
+.map .camera-dot.is-hollow { fill: var(--surface); stroke: var(--series); stroke-width: 2; }
+.map .camera-dot.is-hollow.is-silent { stroke: var(--warning); }
+.map .camera-dot:hover, .map .camera-dot.is-selected { stroke: var(--ink); stroke-width: 2; }
+.map .camera-site { cursor: pointer; }
+.map .camera-site:hover .camera-dot, .map .camera-site:focus-visible .camera-dot { stroke: var(--ink); stroke-width: 2; }
+.map .site-count { font: 700 7.5px var(--mono); fill: var(--surface); pointer-events: none; }
+.map .camera-dot.is-hollow + .site-count { fill: var(--series); }
+.map .camera-dot.is-hollow.is-silent + .site-count { fill: var(--warning); }
+.map svg { cursor: default; }
+.map-chooser { position: absolute; z-index: 5; display: grid; min-width: 220px; max-width: 300px; padding: 4px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / .18);
+  max-height: 320px; overflow-y: auto; }
+.map-chooser button { font: inherit; display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 6px;
+  background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.map-chooser button:hover, .map-chooser button:focus-visible { background: var(--surface-sunken); outline: none; }
+.map-chooser-item > span:last-child { display: grid; font-size: 13px; line-height: 1.3; }
+.map-chooser-kind { font-size: 11px; color: var(--muted); }
+.map-chooser-icon { flex: none; width: 12px; height: 12px; }
+.map-chooser-item.is-camera .map-chooser-icon { border-radius: 50%; background: var(--series); }
+.map-chooser-item.is-airport .map-chooser-icon { width: 9px; height: 9px; margin: 0 1.5px; border: 1.5px solid var(--ink); transform: rotate(45deg); }
+.map-chooser-item.is-road-weather .map-chooser-icon { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 10px solid var(--series-3); }
+.map-chooser-item.is-sign .map-chooser-icon { height: 9px; border-radius: 2px; background: #1c211e; border: 1.5px solid var(--warning); }
+.map-chooser-zoom { margin-top: 2px; border-top: 1px solid var(--line) !important; border-radius: 0 0 6px 6px !important; font-size: 13px; font-weight: 600; color: var(--accent) !important; }
+.detail-views { margin: 6px 0 2px; }
+.detail-views .chip { font-size: 12px; padding: 4px 10px; }
+.detail-views .chip.is-silent:not([aria-pressed="true"]) { color: var(--warning); }
+.map .station-mark { fill: var(--surface); stroke: var(--ink); stroke-width: 1.4; opacity: .8; }
+.legend-diamond { display: inline-block; width: 9px; height: 9px; border: 1.5px solid var(--ink); transform: rotate(45deg); margin-right: 8px; vertical-align: 0; }
+.map .road-weather-mark { fill: var(--series-3); stroke: var(--ink); stroke-width: 1; }
+.map .road-weather-mark.is-quiet { fill: var(--surface); stroke: var(--series-3); stroke-width: 1.8; }
+.legend-triangle { display: inline-block; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 10px solid var(--series-3); margin-right: 6px; vertical-align: -1px; }
+.map .sign-mark { cursor: pointer; }
+.map .sign-mark rect { fill: var(--surface); stroke: var(--faint); stroke-width: 1.4; }
+.map .sign-mark.is-lit rect { fill: #1c211e; stroke: var(--warning); stroke-width: 1.2; }
+.map .sign-mark .sign-text { stroke: var(--warning); stroke-width: 1.3; stroke-linecap: round; }
+.map .sign-mark:hover rect, .map .sign-mark.is-selected rect { stroke: var(--ink); stroke-width: 2; }
+.legend-sign { display: inline-block; width: 13px; height: 9px; border: 1.5px solid var(--faint); border-radius: 2px; background: var(--surface); margin-right: 6px; vertical-align: -1px; }
+.legend-sign.is-lit { background: #1c211e; border-color: var(--warning); }
+.sign-board { background: #1c211e; color: #ffb547; font: 700 15px/1.35 var(--mono, ui-monospace, monospace); letter-spacing: .06em; text-transform: uppercase; text-align: center; padding: 14px 10px; border-radius: 6px; border: 3px solid #3a423d; }
+.sign-board.is-blank { color: #59625c; font-weight: 600; text-transform: none; letter-spacing: 0; }
+.sign-picture { display: block; max-width: 100%; margin: 0 auto; border-radius: 6px; background: #1c211e; }
+.sign-history { list-style: none; padding: 0; margin: 4px 0 10px; font-size: 13px; }
+.sign-history li { display: grid; grid-template-columns: max-content 1fr; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.map-legend { display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: 13px; color: var(--muted); }
+.map-legend [data-legend] { cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+.map-legend [data-legend]:hover, .map-legend [data-legend]:focus-visible, .map-legend [data-legend].is-pinned { background: var(--surface-sunken); color: var(--ink); outline: none; }
+.map-legend [data-legend].is-pinned { box-shadow: inset 0 0 0 1px var(--ink); }
+.map [data-categories] { transition: opacity .15s; }
+.map svg.is-highlighting [data-categories] { opacity: .08; pointer-events: none; }
+.map svg.is-highlighting [data-categories].is-highlighted { opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .map [data-categories] { transition: none; } }
+.update-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 16px; background: var(--ink); color: var(--ground); font-size: 14px; }
+.update-bar-button { font: inherit; font-weight: 700; padding: 4px 12px; border-radius: 6px; border: 0; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+.legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.detail { position: sticky; top: 130px; }
+.detail-image { aspect-ratio: 16 / 9; width: 100%; border-radius: 6px; background-color: var(--surface-sunken); background-repeat: no-repeat; }
+.detail-title { font-size: 19px; font-weight: 800; margin: 12px 0 2px; }
+.detail-meta { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 2px 14px; }
+dl.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 12px 0 0; font-size: 14px; }
+dl.facts dt { color: var(--muted); }
+dl.facts dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.small-charts { display: grid; gap: 10px; margin-top: 14px; }
+.small-chart-label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.tile { text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0; overflow: hidden; cursor: pointer; display: grid; }
+.tile:hover { border-color: var(--accent); }
+.tile-image { aspect-ratio: 16 / 9; width: 100%; background-color: var(--surface-sunken); background-repeat: no-repeat; }
+.tile-body { padding: 8px 10px 10px; display: grid; gap: 2px; }
+.tile-name { font-size: 13px; font-weight: 700; line-height: 1.3; }
+.tile-meta { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 1px 6px; border-radius: 4px; margin-right: 4px; }
+.badge-interstate { background: #1e4f9c; color: #fff; }
+.badge-warning { background: var(--warning); color: #fff; }
+.badge-muted { background: var(--surface-sunken); color: var(--muted); }
+.more-row { display: flex; justify-content: center; margin-top: 12px; }
+.button { font: inherit; font-weight: 700; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); cursor: pointer; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); font-weight: 700; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.number { text-align: right; white-space: nowrap; }
+th[title] { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+
+footer { color: var(--faint); font-size: 13px; padding-block: 0 40px; }
+.label-filters { margin: 18px 0 12px; }
+.label-tile { cursor: default; }
+.label-tile:hover { border-color: var(--line); }
+.badge-label { background: var(--accent-soft); color: var(--ink); }
+.badge-label.is-cannot_tell, .badge-label.is-unusable_frame { background: var(--surface-sunken); color: var(--muted); }
+
+/* live cameras and the pavement model: photos left, the full reading and the upload beside them */
+.live-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.live-cameras { min-width: 0; display: grid; gap: 12px; align-content: start; }
+.live-side { position: sticky; top: 130px; display: grid; gap: 12px; max-height: calc(100vh - 146px); overflow-y: auto; }
+.live-side .classify-drop { min-height: 0; padding: 16px; }
+.live-side .classify-previews.is-paired { grid-template-columns: 1fr 1fr; }
+@media (max-width: 900px) {
+  .live-layout { grid-template-columns: 1fr; }
+  .live-side { position: static; max-height: none; overflow: visible; order: -1; }
+}
+/* classify an image */
+.classify-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; }
+.classify-drop { display: grid; place-items: center; gap: 6px; min-height: 220px; padding: 24px; text-align: center; background: var(--surface); border: 2px dashed var(--line); border-radius: 10px; cursor: pointer; color: var(--muted); font-size: 14px; }
+.classify-drop:hover, .classify-drop.is-dragging { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.classify-drop:focus-within { outline: 2px solid var(--series); outline-offset: 2px; }
+.classify-drop strong { color: var(--ink); font-size: 16px; }
+.classify-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.classify-result { display: grid; gap: 12px; scroll-margin-top: 96px; }
+.classify-status { margin: 0; font-size: 14px; color: var(--muted); }
+.classify-status.is-error { color: var(--critical); }
+.classify-verdict { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.classify-class { font-size: 28px; font-weight: 800; line-height: 1.1; }
+.classify-confidence { font-size: 14px; color: var(--muted); }
+.classify-bars { display: grid; gap: 6px; }
+.classify-bar-row { display: grid; grid-template-columns: 112px 1fr 52px; align-items: center; gap: 10px; font-size: 13px; }
+.classify-bar-row .number { text-align: right; }
+.classify-bar-track { height: 10px; background: var(--surface-sunken); border-radius: 5px; overflow: hidden; }
+.classify-bar-fill { height: 100%; border-radius: 5px; background: var(--series-muted); }
+.classify-bar-row.is-best { font-weight: 700; }
+.classify-bar-row.is-best .classify-bar-fill { background: var(--series); }
+.classify-bars.is-compact { gap: 2px; margin-top: 6px; }
+.classify-bars.is-compact .classify-bar-row { grid-template-columns: 92px 1fr 34px; gap: 6px; font-size: 11px; }
+.classify-bars.is-compact .classify-bar-track { height: 6px; }
+.model-opinion { display: grid; gap: 8px; margin: 14px 0; }
+.classify-choice { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.classify-input-column { display: grid; gap: 10px; }
+.classify-choice select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; max-width: 100%; }
+.classify-previews { display: grid; gap: 10px; }
+.classify-previews.is-paired { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.classify-figure { margin: 0; display: grid; gap: 4px; }
+.classify-figure-picture { aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: var(--surface-sunken); }
+.classify-figure-picture img { width: 100%; height: 100%; object-fit: fill; display: block; }
+.classify-figure figcaption { display: grid; font-size: 12px; color: var(--muted); }
+.classify-figure figcaption strong { color: var(--ink); font-size: 13px; }
+.live-tiles .tile.is-selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* ------------------------------------------------------------ overview and classify pages */
+.overview-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.overview-card { display: block; color: inherit; text-decoration: none; }
+.overview-card:hover { border-color: var(--accent); }
+.overview-card h3 { margin: 0 0 6px; }
+.overview-card p { margin: 0; color: var(--muted); }
+.overview-text { max-width: 80ch; margin-bottom: 12px; }
+.overview-text p:first-child { margin-top: 0; }
+.overview-table { border-collapse: collapse; margin: 8px 0 4px; font-size: 14px; }
+.overview-table th, .overview-table td { padding: 4px 16px 4px 0; text-align: left; border-bottom: 1px solid var(--line); }
+.overview-table td.number { text-align: right; font-family: var(--mono); }
+.classify-main .classify-drop, .classify-main .classify-result, .classify-main .panel-note { max-width: 760px; }
+.model-opinion-result { display: grid; gap: 8px; }
+
+/* Airports and road weather stations open in the sidebar too */
+.map .station-mark, .map .road-weather-mark { cursor: pointer; }
+.map .station-mark:hover, .map .station-mark.is-selected { stroke: var(--accent); stroke-width: 2.4; opacity: 1; }
+.map .road-weather-mark:hover, .map .road-weather-mark.is-selected { stroke: var(--accent); stroke-width: 2.4; }
+.detail-cameras { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.detail-cameras .chip { font-size: 12px; }
+.raw-report { font-size: 12px; margin: 2px 0 10px; overflow-wrap: anywhere; color: var(--muted); }
+.overview-confusion { display: grid; gap: 8px; }
+/* model evaluation: tiles with meters, then per condition: finds it (--series) and right when it says it (--series-2) */
+.model-metrics { display: grid; gap: 12px; margin-bottom: 12px; }
+.model-metrics-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.metric-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .metric-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .metric-tiles { grid-template-columns: 1fr; } }
+.metric-tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 6px; align-content: start; box-shadow: var(--shadow); }
+.metric-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.metric-value { font-family: var(--mono); font-size: 32px; font-weight: 600; line-height: 1.1; }
+.metric-note { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.meter { position: relative; height: 8px; border-radius: 999px; background: var(--surface-sunken); }
+.meter-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--series); }
+.meter-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); border-radius: 1px; opacity: .55; }
+.condition-chart { display: grid; gap: 10px; }
+.condition-chart-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.condition-chart-head h3 { margin: 0; }
+.condition-chart .legend { margin: 0; font-size: 12px; }
+.legend-tick { display: inline-block; width: 2px; height: 12px; margin-right: 6px; vertical-align: -1px; background: var(--ink); opacity: .55; }
+.condition-rows { display: grid; }
+.condition-row { display: grid; grid-template-columns: minmax(110px, 160px) 1fr; gap: 12px 24px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+.condition-rows.has-two .condition-row { grid-template-columns: minmax(110px, 160px) 1fr 1fr; }
+.condition-row.is-head { border-top: 0; padding-top: 0; align-items: end; }
+.condition-column-head { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+.condition-column-head strong { font-size: 13px; color: var(--ink); }
+.condition-column-head .legend-swatch { display: inline-block; width: 12px; height: 8px; border-radius: 4px; margin-right: 6px; vertical-align: 1px; background: var(--series); }
+.condition-column-head.is-said .legend-swatch, .condition-bar.is-said .meter-fill { background: var(--series-2); }
+@media (max-width: 640px) {
+  .condition-rows.has-two .condition-row { grid-template-columns: 1fr 1fr; }
+  .condition-rows.has-two .condition-row > :first-child { grid-column: 1 / -1; }
+  .condition-row.is-head > :first-child { display: none; }
+}
+.condition-name { display: grid; font-size: 14px; }
+.condition-name span { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+.condition-bar { display: grid; grid-template-columns: 1fr 40px; align-items: center; gap: 10px; cursor: default; }
+.condition-value { font-family: var(--mono); font-size: 13px; text-align: right; }
+
+.overview-confusion h3 { margin: 0; }
+.confusion-scroll { overflow-x: auto; }
+.confusion-scroll > table { min-width: 640px; }
+.overview-table.confusion th, .overview-table.confusion td { padding: 5px 8px; text-align: center; }
+.overview-table.confusion th[scope="row"], .overview-table.confusion thead tr:last-child th:first-child { text-align: left; }
+.overview-table.confusion .confusion-said { color: var(--muted); font-weight: 600; border-bottom: 0; }
+.overview-table.confusion { width: 100%; }
+.overview-table.confusion .confusion-answer { width: 11%; white-space: normal; overflow-wrap: break-word; vertical-align: bottom; line-height: 1.25; }
+.overview-table.confusion th[scope="row"] { white-space: normal; }
+.confusion-cell { font-family: var(--mono); background: color-mix(in srgb, var(--series-2) calc(var(--share, 0) * 100%), transparent); }
+.confusion-cell.is-right { box-shadow: inset 0 0 0 2px var(--accent); font-weight: 700; }
+
+/* hidden always hides: a class that sets display (.tile is a grid) must not override it ("Show more" relies on it) */
+[hidden] { display: none !important; }
+/* A middle dot between items: room on both sides (text uses dashboard_format.js SEPARATOR, en spaces) */
+.separator { margin: 0 .45em; }
+
+/* latest photos: filter dropdowns */
+.live-filters { margin: 0 0 12px; }
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.filter-dropdown { position: relative; }
+.filter-button { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px;
+  border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; list-style: none; }
+.filter-button::-webkit-details-marker { display: none; }
+summary.filter-button::after { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg); margin-left: 2px; }
+.filter-dropdown[open] summary.filter-button::after { transform: translateY(1px) rotate(-135deg); }
+.filter-button:hover, .filter-button:focus-visible { border-color: var(--accent); }
+.filter-dropdown.is-active > .filter-button, .filter-button.is-active { background: var(--accent-soft); border-color: var(--accent); }
+.filter-clear { font-size: 15px; line-height: 1; color: var(--muted); }
+.filter-menu { position: absolute; z-index: 6; top: calc(100% + 4px); left: 0; min-width: 240px; padding: 6px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgb(0 0 0 / .14); display: grid; }
+.filter-option { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+.filter-option:hover { background: var(--surface-sunken); }
+.filter-option input { accent-color: var(--accent); margin: 0; }
+.filter-count { margin-left: auto; color: var(--muted); font-size: 12px; }
+.filter-rule { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+.filter-hint { font-size: 12px; color: var(--muted); }
+.filter-status { display: flex; gap: 12px; align-items: baseline; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.link-button { font: inherit; font-size: 12px; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
+</style>
+
+<header class="top-bar">
+  <div class="wrap">
+    <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">NE</span>Nebraska Camera Weather</a>
+    <nav class="top-nav" aria-label="Pages">
+      <a href="index.html" data-page="overview">Overview</a>
+      <a href="map.html" data-page="map">Map &amp; cameras</a>
+      <a href="classify.html" data-page="classify">Classify an image</a>
+      <a href="label.html" data-page="label">Label</a>
+    </nav>
+    <span class="labeler" id="labeler"></span>
+  </div>
+  <div class="update-bar" id="update-bar" role="status" hidden>
+    <span>Newer data is available.</span>
+    <button type="button" class="update-bar-button" id="update-bar-button">Reload</button>
+  </div>
+</header>
+<script>
+// The top bar is shared by every page (dashboard_export.PAGES); the page's own <html data-page> marks its link.
+document.querySelector(`.top-nav a[data-page="${document.documentElement.dataset.page}"]`)?.setAttribute("aria-current", "page");
+</script>
+<div class="status-strip">
+  <div class="wrap"><span class="updated" id="updated-label">Loading…</span></div>
+</div>
+
+
+<main class="wrap overview-main">
+  <section id="about" aria-labelledby="about-heading">
+    <h2 id="about-heading">Reading road conditions from highway cameras</h2>
+    <p class="section-lede">A University of Nebraska–Lincoln senior design project. Every 15 minutes we save a frame from each Nebraska 511 camera on the interstates, US highways and state highways, pair it with nearby weather reports, and train a model to say how the pavement looks: dry, wet, snow, compacted snow, slush, ice or drifted snow.</p>
+    <div class="figures" id="overview-figures"></div>
+  </section>
+
+  <section id="pages" aria-labelledby="pages-heading">
+    <h2 id="pages-heading">What is on this site</h2>
+    <div class="overview-cards">
+      <a class="panel overview-card" href="map.html"><h3>Map &amp; cameras</h3><p>Cameras, weather stations and message signs across Nebraska, with each camera's latest frame and the model's reading.</p></a>
+      <a class="panel overview-card" href="classify.html"><h3>Classify an image</h3><p>Drop in a road camera image and see the model's reading.</p></a>
+      <a class="panel overview-card" href="label.html"><h3>Label</h3><p>Say how the road looks in live and past camera frames.</p></a>
+    </div>
+  </section>
+
+  <section id="model" aria-labelledby="model-heading">
+    <h2 id="model-heading">How the model works</h2>
+    <div class="panel overview-text">
+      <p>The model looks at the road in the lower part of a frame, by day or at night, and says how it looks in NDOT's road condition categories. It learned from images labeled by our team (Nebraska and Iowa cameras) and from a public set of Montreal street cameras.</p>
+    </div>
+    <div class="model-metrics" id="model-metrics" hidden></div>
+    <div class="panel overview-confusion" id="overview-confusion" hidden></div>
+  </section>
+
+  <section id="sources" aria-labelledby="sources-heading">
+    <h2 id="sources-heading">Where the data comes from</h2>
+    <div class="panel overview-text">
+      <ul>
+        <li>Camera frames and message signs: Nebraska 511 (NDOT).</li>
+        <li>Airport and road weather: the Iowa Environmental Mesonet.</li>
+        <li>Computing: the University of Nebraska's Holland Computing Center. The site updates every 15 minutes.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+<footer class="wrap" id="footer"></footer>
+<div class="tooltip" id="tooltip" hidden></div>
+
+<script>
+/* Pure text and number formatting for the dashboard: no page elements, no shared state.
+   Tested with Node (tests/test_dashboard_format.py runs tests/dashboard_format.test.js). */
+
+function formatNumber(value, digits = 0) {
+  if (value === null || value === undefined || Number.isNaN(value)) return "–";
+  // A true minus sign (U+2212), as in the page's notes, rather than a hyphen.
+  return Number(value).toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits }).replace(/^-/, "\u2212");
+}
+function parseUtc(text) { return text ? new Date(text) : null; }
+function formatLocalTime(text, withDate = true) {
+  const moment = parseUtc(text);
+  if (!moment) return "–";
+  if (!withDate) return moment.toLocaleString(undefined, { hour: "numeric", minute: "2-digit" });
+  // A weekday alone is ambiguous more than about a week away (e.g. the end of a year-long collection)
+  const isWithinAWeek = Math.abs(moment.getTime() - Date.now()) < 6 * 24 * 3600 * 1000;
+  return moment.toLocaleString(undefined, isWithinAWeek
+    ? { weekday: "short", hour: "numeric", minute: "2-digit" }
+    : { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+}
+function formatAge(text) {
+  const moment = parseUtc(text);
+  if (!moment) return "never";
+  const minutes = Math.round((Date.now() - moment.getTime()) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48 ? `${hours} h ${minutes % 60} min ago` : `${Math.round(hours / 24)} days ago`;
+}
+function formatVisibility(miles, isAtMaximum) {
+  if (miles === null || miles === undefined) return "–";
+  return isAtMaximum ? "10+ mi" : `${formatNumber(miles, miles < 1 ? 2 : 1)} mi`;
+}
+/* Airport weather codes -> plain words, e.g. "+TSRA BR" -> "heavy thunderstorm with rain, mist" */
+const weatherPhenomenonWords = { RA: "rain", SN: "snow", DZ: "drizzle", PL: "ice pellets", GR: "hail", GS: "small hail",
+  SG: "snow grains", IC: "ice crystals", UP: "unidentified precipitation", FG: "fog", BR: "mist", HZ: "haze", FU: "smoke",
+  DU: "dust", SA: "sand", SQ: "squalls", FC: "funnel cloud", VA: "volcanic ash", PY: "spray", PO: "dust whirls",
+  SS: "sandstorm", DS: "dust storm" };
+const weatherDescriptorWords = { MI: "shallow", PR: "partial", BC: "patchy", DR: "drifting", BL: "blowing", FZ: "freezing" };
+function describeWeatherGroup(group) {
+  let intensity = "", isNearby = false;
+  if (group.startsWith("-")) { intensity = "light "; group = group.slice(1); }
+  else if (group.startsWith("+")) { intensity = "heavy "; group = group.slice(1); }
+  if (group.startsWith("VC")) { isNearby = true; group = group.slice(2); }
+  const descriptors = [];
+  while (["MI", "PR", "BC", "DR", "BL", "SH", "TS", "FZ"].includes(group.slice(0, 2))) { descriptors.push(group.slice(0, 2)); group = group.slice(2); }
+  const phenomena = [];
+  for (let index = 0; index < group.length; index += 2) phenomena.push(weatherPhenomenonWords[group.slice(index, index + 2)] || group.slice(index, index + 2));
+  const modifiers = descriptors.filter(code => weatherDescriptorWords[code]).map(code => weatherDescriptorWords[code]).join(" ");
+  let phrase = [modifiers, phenomena.join(" and ")].filter(Boolean).join(" ");
+  if (descriptors.includes("SH")) phrase = phrase ? `${phrase} showers` : "showers";
+  if (descriptors.includes("TS")) phrase = phrase ? `thunderstorm with ${phrase}` : "thunderstorm";
+  return `${intensity}${phrase}${isNearby ? " nearby" : ""}`.trim();
+}
+function describeWeather(rawCodes) {
+  if (!rawCodes) return "none reported";
+  return rawCodes.split(/\s+/).filter(Boolean).map(describeWeatherGroup).join(", ");
+}
+
+function niceMaximum(value) {
+  if (!value || value <= 0) return 1;
+  const magnitude = 10 ** Math.floor(Math.log10(value));
+  for (const step of [1, 2, 2.5, 5, 10]) if (step * magnitude >= value) return step * magnitude;
+  return 10 * magnitude;
+}
+
+/* How often an airport reports, measured from its own reports over the last 48 hours. */
+function describeReportInterval(station, isLong = false) {
+  const minutes = station.routine_report_interval_minutes;
+  const long = {
+    five_minute: "reports every 5 minutes (temperature hourly)",
+    twenty_minute: "reports every 20 minutes",
+    hourly: "reports hourly",
+    other: minutes ? `reports about every ${formatNumber(minutes)} minutes` : "report interval unknown",
+    unknown: "report interval unknown",
+  };
+  const short = { five_minute: "5 min", twenty_minute: "20 min", hourly: "60 min", other: minutes ? `~${formatNumber(minutes)} min` : "unknown", unknown: "unknown" };
+  return (isLong ? long : short)[station.report_interval] || (isLong ? long.unknown : short.unknown);
+}
+
+
+
+/* Between items in a line of text: a middle dot with an en space each side (a plain space looks cramped). */
+const SEPARATOR = "\u2002·\u2002";
+/* A road station's latest raw reading, e.g. "air 64 °F · pavement 71 °F · wind 7 mph at Thu 12:05 PM" */
+function describeRoadReading(station) {
+  const parts = [];
+  if (station.air_temperature_fahrenheit !== null && station.air_temperature_fahrenheit !== undefined) parts.push(`air ${formatNumber(station.air_temperature_fahrenheit)} °F`);
+  if (station.pavement_temperature_fahrenheit !== null && station.pavement_temperature_fahrenheit !== undefined) parts.push(`pavement ${formatNumber(station.pavement_temperature_fahrenheit)} °F`);
+  if (station.wind_speed_knots !== null && station.wind_speed_knots !== undefined) parts.push(`wind ${formatNumber(station.wind_speed_knots * 1.15078)} mph`);
+  return `${parts.join(SEPARATOR) || "no values"} at ${formatLocalTime(station.latest_observed_at_utc)}`;
+}
+
+/* NDOT road condition classes (Roboflow labels) and our two extra ones, as people read them. */
+/* Distances are stored in kilometers and shown in miles. */
+const MILES_PER_KILOMETER = 0.621371;
+function formatDistance(kilometers, digits = 1) {
+  if (kilometers === null || kilometers === undefined) return "–";
+  return `${formatNumber(kilometers * MILES_PER_KILOMETER, digits)} mi`;
+}
+const STATION_RANGE_TEXT = "30 mi";   // maximum_station_distance_kilometers (48.28 km) of the linking code
+
+const roadConditionNames = {
+  dry_pavement: "Dry", wet_pavement: "Wet", damp_pavement: "Damp", frost: "Frost", snow: "Snow",
+  compacted_snow: "Compacted snow", drifted_snow: "Drifted snow", slush: "Slush", ice: "Ice",
+  cannot_tell: "Can't tell", unusable_frame: "Unusable",
+};
+function describeRoadCondition(name) {
+  if (name === null || name === undefined || name === "") return "–";
+  return roadConditionNames[name] || String(name).replace(/_/g, " ");
+}
+if (typeof module !== "undefined") module.exports = { describeRoadReading, formatNumber, parseUtc, formatLocalTime, formatAge, formatVisibility, describeWeatherGroup, describeWeather, niceMaximum, describeReportInterval, describeRoadCondition, formatDistance, STATION_RANGE_TEXT };
+/* Logic of the overview, map and classify pages (dashboard_export.PAGES; the label page has label.js).
+   Each page's <html data-page> says what start() sets up: the classify page needs no data bundle. */
+"use strict";
+const PAGE = document.documentElement.dataset.page;   // "overview" | "map" | "classify"
+const state = { summary: null, series: null, seriesRequest: null, selectedCameraId: null };
+const svgNamespace = "http://www.w3.org/2000/svg";
+const tooltipElement = document.getElementById("tooltip");
+
+/* ------------------------------------------------------------ helpers */
+function element(tagName, attributes = {}, children = []) {
+  const created = document.createElement(tagName);
+  for (const [name, value] of Object.entries(attributes)) {
+    if (name === "text") created.textContent = value;
+    else if (name === "style") created.style.cssText = value;
+    else if (value !== null && value !== undefined) created.setAttribute(name, value);
+  }
+  for (const child of [].concat(children)) if (child !== null && child !== undefined) created.append(child);
+  return created;
+}
+/* Show the first `initialCount` children of `itemsContainer`; a "Show more" button placed
+   after `anchor` reveals `stepCount` more at a time and disappears when all are shown. */
+function limitWithShowMore(itemsContainer, anchor, { initialCount, stepCount = initialCount, noun }) {
+  anchor.nextElementSibling?.classList.contains("more-row") && anchor.nextElementSibling.remove();
+  const items = [...itemsContainer.children];
+  if (items.length <= initialCount) return;
+  let shownCount = initialCount;
+  const button = element("button", { class: "button", type: "button" });
+  const row = element("div", { class: "more-row" }, button);
+  const update = () => {
+    items.forEach((item, index) => { item.hidden = index >= shownCount; });
+    const remaining = items.length - shownCount;
+    button.textContent = `Show ${formatNumber(Math.min(stepCount, remaining))} more ${noun} (${formatNumber(remaining)} not shown)`;
+    if (remaining <= 0) row.remove();
+  };
+  button.addEventListener("click", () => { shownCount += stepCount; update(); });
+  anchor.after(row);
+  update();
+}
+
+function svgElement(tagName, attributes = {}) {
+  const created = document.createElementNS(svgNamespace, tagName);
+  for (const [name, value] of Object.entries(attributes)) if (value !== null && value !== undefined) created.setAttribute(name, value);
+  return created;
+}
+
+function versioned(fileName) { return `${fileName}?v=${encodeURIComponent(state.summary ? state.summary.generated_at_utc : "")}`; }
+function showTooltip(event, text) {
+  tooltipElement.textContent = text;
+  tooltipElement.hidden = false;
+  const offset = 14;
+  const width = tooltipElement.offsetWidth, height = tooltipElement.offsetHeight;
+  let left = event.clientX + offset, top = event.clientY + offset;
+  if (left + width > window.innerWidth - 8) left = event.clientX - width - offset;
+  if (top + height > window.innerHeight - 8) top = event.clientY - height - offset;
+  tooltipElement.style.left = `${left}px`;
+  tooltipElement.style.top = `${top}px`;
+}
+function hideTooltip() { tooltipElement.hidden = true; }
+
+/* sprite: the latest frame of each camera lives in a tile of a thumbnail sheet */
+function applyThumbnail(target, camera) {
+  const tile = state.summary.thumbnail_tile;
+  const sheetCameraCount = Math.min(tile.tiles_per_sheet, state.summary.cameras.length - camera.thumbnail_sheet * tile.tiles_per_sheet);
+  const rowCount = Math.ceil(sheetCameraCount / tile.tiles_per_row);
+  const column = camera.thumbnail_position % tile.tiles_per_row;
+  const row = Math.floor(camera.thumbnail_position / tile.tiles_per_row);
+  const fileName = `thumbnails_${String(camera.thumbnail_sheet).padStart(2, "0")}.jpg`;
+  target.style.backgroundImage = camera.latest_captured_at_utc ? `url("${versioned(fileName)}")` : "none";
+  target.style.backgroundSize = `${tile.tiles_per_row * 100}% ${rowCount * 100}%`;
+  target.style.backgroundPosition = `${tile.tiles_per_row > 1 ? column / (tile.tiles_per_row - 1) * 100 : 0}% ${rowCount > 1 ? row / (rowCount - 1) * 100 : 0}%`;
+  target.setAttribute("role", "img");
+  target.setAttribute("aria-label", `Latest frame from ${camera.camera_name}`);
+}
+
+/* ------------------------------------------------------------ charts */
+
+function lineChart(container, { points, height = 90, color = "var(--series)", yDomain = null, formatValue, formatX, showDots = true, stepped = false }) {
+  const width = 420, left = 40, right = 8, top = 8, bottom = 18;
+  const valid = points.filter(point => point.y !== null && point.y !== undefined);
+  if (!valid.length) { container.replaceChildren(element("div", { class: "empty", text: "No data yet" })); return; }
+  const xMinimum = Math.min(...points.map(point => point.x)), xMaximum = Math.max(...points.map(point => point.x), xMinimum + 1);
+  let [yMinimum, yMaximum] = yDomain || [Math.min(...valid.map(point => point.y)), Math.max(...valid.map(point => point.y))];
+  if (yMinimum === yMaximum) { yMinimum -= 1; yMaximum += 1; }
+  const plotWidth = width - left - right, plotHeight = height - top - bottom;
+  const xFor = x => left + (x - xMinimum) / (xMaximum - xMinimum) * plotWidth;
+  const yFor = y => top + plotHeight - (y - yMinimum) / (yMaximum - yMinimum) * plotHeight;
+  const svg = svgElement("svg", { viewBox: `0 0 ${width} ${height}`, class: "chart", role: "img", "aria-label": "Line chart" });
+  [yMinimum, yMaximum].forEach(value => {
+    svg.append(svgElement("line", { x1: left, x2: width - right, y1: yFor(value), y2: yFor(value), class: "grid-line" }));
+    const label = svgElement("text", { x: left - 5, y: yFor(value) + 4, "text-anchor": "end" }); label.textContent = formatValue(value); svg.append(label);
+  });
+  [xMinimum, xMaximum].forEach((value, index) => {
+    const label = svgElement("text", { x: xFor(value), y: height - 3, "text-anchor": index ? "end" : "start" }); label.textContent = formatX(value); svg.append(label);
+  });
+  let path = "";
+  valid.forEach((point, index) => {
+    const x = xFor(point.x), y = yFor(point.y);
+    if (!index) path += `M${x},${y}`;
+    else if (stepped) path += `H${x}V${y}`;
+    else path += `L${x},${y}`;
+  });
+  svg.append(svgElement("path", { d: path, fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round" }));
+  if (showDots && valid.length < 150) valid.forEach(point => svg.append(svgElement("circle", { cx: xFor(point.x), cy: yFor(point.y), r: 2.2, fill: color })));
+  const last = valid[valid.length - 1];
+  svg.append(svgElement("circle", { cx: xFor(last.x), cy: yFor(last.y), r: 4, fill: color, stroke: "var(--surface)", "stroke-width": 2 }));
+  const cursor = svgElement("line", { y1: top, y2: top + plotHeight, stroke: "var(--faint)", "stroke-width": 1, visibility: "hidden" });
+  svg.append(cursor);
+  const hitArea = svgElement("rect", { x: left, y: top, width: plotWidth, height: plotHeight, fill: "transparent" });
+  hitArea.addEventListener("mousemove", event => {
+    const bounds = svg.getBoundingClientRect();
+    const xValue = xMinimum + ((event.clientX - bounds.left) / bounds.width * width - left) / plotWidth * (xMaximum - xMinimum);
+    const nearest = valid.reduce((best, point) => Math.abs(point.x - xValue) < Math.abs(best.x - xValue) ? point : best, valid[0]);
+    cursor.setAttribute("x1", xFor(nearest.x)); cursor.setAttribute("x2", xFor(nearest.x)); cursor.setAttribute("visibility", "visible");
+    showTooltip(event, `${formatX(nearest.x)}  ${formatValue(nearest.y)}`);
+  });
+  hitArea.addEventListener("mouseleave", () => { cursor.setAttribute("visibility", "hidden"); hideTooltip(); });
+  svg.append(hitArea);
+  container.replaceChildren(svg);
+}
+
+/* ------------------------------------------------------------ status + overview */
+const STALE_MINUTES = 60;      // the bundle is published every 15 minutes
+function renderStatus() {
+  const generated = state.summary.generated_at_utc, label = document.getElementById("updated-label");
+  const isStale = Date.now() - parseUtc(generated).getTime() > STALE_MINUTES * 60000;
+  // The site is published right after each capture sweep (:00 :15 :30 :45): say the sweep's time.
+  const sweep = new Date(Math.floor(parseUtc(generated).getTime() / 900000) * 900000).toISOString();
+  label.textContent = isStale ? `Latest data is from ${formatLocalTime(sweep)}, ${formatAge(sweep)}.` : `Updated ${formatLocalTime(sweep)}`;
+  label.classList.toggle("is-stale", isStale);
+}
+
+/* The overview page's figures: what has been collected so far and how often the model is right. */
+function renderOverviewFigures() {
+  const totals = state.summary.totals || {};
+  const figures = [
+    ["Cameras collected", formatNumber(totals.active_camera_count)],
+    ["Frames saved", formatNumber(totals.saved_frame_count)],
+    ["Weather stations", formatNumber(totals.weather_station_count)],
+    ["Weather reports", formatNumber(totals.weather_observation_count)],
+  ];
+  document.getElementById("overview-figures").replaceChildren(...figures.map(([label, value]) =>
+    element("div", { class: "figure" }, [element("div", { class: "figure-value", text: value }), element("div", { class: "figure-label", text: label })])));
+  fetch(versioned(CLASSIFIER_HEADS_URL)).then(response => response.ok ? response.json() : null).then(heads => {
+    const evaluation = heads && heads.evaluation;
+    if (evaluation && Object.keys(HEAD_NAMES).some(name => evaluation[name])) renderModelEvaluation(evaluation);
+  }).catch(() => { /* the model section is optional */ });
+}
+
+/* ------------------------------------------------------------ model evaluation (overview) */
+/* Everything here comes from the held-out confusion table in pavement_heads.json (model/study_all_frames.py
+   through export_browser_model.py): matrix[labeled][answered] counts Nebraska and Iowa frames from cameras the
+   model never saw in training, by day and at night (an older model: with and without the dry baseline). */
+const WINTER_CONDITIONS = ["snow", "compacted_snow", "slush", "ice", "drifted_snow"];
+/* Why the scores count fewer frames than the team labeled. Update with each retrained model. */
+const TRAINING_NOTE = "The model learns from the 3,159 of our team's 4,114 labeled images (Roboflow v6) that show a road condition: " +
+  "2,074 from Nebraska and Iowa and 1,085 from Montreal's city cameras. Unsure and unusable images are left out. " +
+  "These scores cover only the Nebraska and Iowa highway cameras, which are like the ones this site reads.";
+const HEAD_NAMES = { daytime: "Daytime", night: "At night", paired: "With dry baseline", frame_only: "Frame only" };
+function confusionFigures(confusion) {
+  const { classes, matrix } = confusion;
+  const rowTotal = row => matrix[row].reduce((sum, count) => sum + count, 0);
+  const columnTotal = column => matrix.reduce((sum, row) => sum + row[column], 0);
+  const total = matrix.reduce((sum, row, index) => sum + rowTotal(index), 0);
+  const right = classes.reduce((sum, _, index) => sum + matrix[index][index], 0);
+  const winter = classes.map((label, index) => WINTER_CONDITIONS.includes(label) ? index : -1).filter(index => index >= 0);
+  const clear = classes.map((_, index) => index).filter(index => !winter.includes(index));
+  const block = (rows, columns) => rows.reduce((sum, row) => sum + columns.reduce((inner, column) => inner + matrix[row][column], 0), 0);
+  const winterFrames = winter.reduce((sum, row) => sum + rowTotal(row), 0);
+  const clearFrames = clear.reduce((sum, row) => sum + rowTotal(row), 0);
+  const largest = Math.max(...classes.map((_, index) => rowTotal(index)));
+  const f1 = classes.map((_, index) => {   // harmonic mean of caught (recall) and trusted (precision)
+    const caught = rowTotal(index) ? matrix[index][index] / rowTotal(index) : 0;
+    const trusted = columnTotal(index) ? matrix[index][index] / columnTotal(index) : 0;
+    return caught + trusted ? 2 * caught * trusted / (caught + trusted) : 0;
+  });
+  const winterOrNotRight = block(winter, winter) + block(clear, clear);
+  return {
+    macroF1: f1.reduce((sum, value) => sum + value, 0) / classes.length,
+    winterOrNot: total ? winterOrNotRight / total : null, winterOrNotRight,
+    winterOrNotChance: total ? Math.max(winterFrames, clearFrames) / total : null,
+    total, right, accuracy: total ? right / total : null,
+    mostCommonShare: total ? largest / total : null, mostCommon: classes[classes.findIndex((_, index) => rowTotal(index) === largest)],
+    winterFrames, winterFlagged: block(winter, winter), clearFrames, falseAlarms: block(clear, winter),
+    conditions: classes.map((label, index) => ({ label, frames: rowTotal(index), right: matrix[index][index], answered: columnTotal(index) })),
+  };
+}
+function percent(value) { return value == null || Number.isNaN(value) ? "–" : `${Math.round(value * 100)}%`; }
+function meter(value, { mark = null, markLabel = "" } = {}) {
+  const bar = element("div", { class: "meter", role: "presentation" }, element("span", { class: "meter-fill" }));
+  bar.firstChild.style.width = `${Math.max(0, Math.min(1, value || 0)) * 100}%`;
+  if (mark != null) {
+    const tick = element("span", { class: "meter-mark", title: markLabel });
+    tick.style.left = `${mark * 100}%`;
+    bar.append(tick);
+  }
+  return bar;
+}
+function metricTile(label, value, share, note, meterOptions) {
+  return element("div", { class: "metric-tile" }, [
+    element("div", { class: "metric-label", text: label }),
+    element("div", { class: "metric-value", text: value }),
+    meter(share, meterOptions),
+    element("div", { class: "metric-note", text: note }),
+  ]);
+}
+function renderModelEvaluation(evaluation, head = state.evaluationHead) {
+  const heads = Object.keys(HEAD_NAMES).filter(name => evaluation[name]);
+  if (!heads.includes(head)) head = heads[0];
+  state.evaluationHead = head;
+  const holder = document.getElementById("model-metrics");
+  const result = evaluation[head];
+  const chance = 1 / Object.keys(result.caught).length;
+  const figures = result.confusion ? confusionFigures(result.confusion) : null;
+  const name = label => CLASSIFIER_CLASS_NAMES[label] || label;
+  const choices = element("div", { class: "chips", role: "group", "aria-label": "Which model" }, heads.map(option => {
+    const chip = element("button", { class: "chip", type: "button", "aria-pressed": String(option === head), text: HEAD_NAMES[option] });
+    chip.addEventListener("click", () => renderModelEvaluation(evaluation, option));
+    return chip;
+  }));
+  const tiles = [metricTile("Balanced accuracy", percent(result.balanced_accuracy), result.balanced_accuracy,
+    `Average over the ${Object.keys(result.caught).length} conditions${SEPARATOR}chance ${percent(chance)}`, { mark: chance, markLabel: `Chance: ${percent(chance)}` })];
+  if (figures) tiles.push(
+    metricTile("Frames read right", percent(figures.accuracy), figures.accuracy,
+      `${formatNumber(figures.right)} of ${formatNumber(figures.total)}${SEPARATOR}always "${name(figures.mostCommon).toLowerCase()}": ${percent(figures.mostCommonShare)}`,
+      { mark: figures.mostCommonShare, markLabel: `Always answering ${name(figures.mostCommon).toLowerCase()}: ${percent(figures.mostCommonShare)}` }),
+    metricTile("F1 score", percent(figures.macroF1), figures.macroF1,
+      "How often it finds each condition and how often its answers are right, combined"),
+    metricTile("Winter or not", percent(figures.winterOrNot), figures.winterOrNot,
+      `Winter road vs dry or wet, ${formatNumber(figures.winterOrNotRight)} of ${formatNumber(figures.total)}${SEPARATOR}always "not": ${percent(figures.winterOrNotChance)}`,
+      { mark: figures.winterOrNotChance, markLabel: `Always answering dry or wet: ${percent(figures.winterOrNotChance)}` }),
+    metricTile("Winter roads flagged", percent(figures.winterFrames ? figures.winterFlagged / figures.winterFrames : null),
+      figures.winterFrames ? figures.winterFlagged / figures.winterFrames : 0,
+      `Snow, slush or ice frames given any winter answer${SEPARATOR}${formatNumber(figures.winterFlagged)} of ${formatNumber(figures.winterFrames)}`),
+    metricTile("False winter alarms", percent(figures.clearFrames ? figures.falseAlarms / figures.clearFrames : null),
+      figures.clearFrames ? figures.falseAlarms / figures.clearFrames : 0,
+      `Dry or wet frames given a winter answer${SEPARATOR}${formatNumber(figures.falseAlarms)} of ${formatNumber(figures.clearFrames)}${SEPARATOR}lower is better`));
+  const conditions = figures ? figures.conditions : Object.keys(result.caught).map(label => ({ label, frames: null, recall: result.caught[label] }));
+  const barCell = (kind, share, tooltip, mark) => {
+    const cell = element("div", { class: `condition-bar is-${kind}`, role: "cell" }, [
+      meter(share, mark == null ? {} : { mark, markLabel: `Chance: ${percent(mark)}` }), element("span", { class: "condition-value", text: percent(share) })]);
+    cell.addEventListener("mousemove", event => showTooltip(event, tooltip));
+    cell.addEventListener("mouseleave", hideTooltip);
+    return cell;
+  };
+  const rows = conditions.map(condition => {
+    const lower = name(condition.label).toLowerCase();
+    const found = condition.frames ? condition.right / condition.frames : condition.recall;
+    const said = condition.answered ? condition.right / condition.answered : null;
+    return element("div", { class: "condition-row", role: "row" }, [
+      element("div", { class: "condition-name", role: "rowheader" }, [element("strong", { text: name(condition.label) }),
+        condition.frames != null ? element("span", { text: `${formatNumber(condition.frames)} frames` }) : null]),
+      barCell("found", found, condition.frames != null ? `Of ${condition.frames} ${lower} frames, it called ${condition.right} ${lower}` : `${percent(found)}`, chance),
+      figures ? barCell("said", said, condition.answered ? `Of the ${condition.answered} times it said ${lower}, ${condition.right} were ${lower}` : `It never said ${lower}`) : null,
+    ]);
+  });
+  const columnHead = (kind, title) => element("div", { class: `condition-column-head is-${kind}`, role: "columnheader" },
+    element("strong", {}, [element("span", { class: "legend-swatch" }), title]));
+  const header = element("div", { class: "condition-row is-head", role: "row" }, [element("div", { role: "columnheader" }),
+    columnHead("found", "Finds it"), figures ? columnHead("said", "Right when it says it") : null]);
+  holder.hidden = false;
+  holder.replaceChildren(
+    element("div", { class: "model-metrics-head" }, [choices,
+      element("span", { class: "panel-note", text: `Scored on ${formatNumber(figures ? figures.total : result.frames)} labeled frames from cameras the model never saw in training.` }),
+      element("span", { class: "panel-note", text: TRAINING_NOTE })]),
+    element("div", { class: "metric-tiles" }, tiles),
+    element("div", { class: "panel condition-chart" }, [
+      element("div", { class: "condition-chart-head" }, [element("h3", { text: "By condition" }),
+        element("div", { class: "legend" }, element("span", {}, [element("span", { class: "legend-tick" }), `Chance (${percent(chance)})`]))]),
+      element("div", { class: `condition-rows${figures ? " has-two" : ""}`, role: "table", "aria-label": `How often the model is right for each condition, ${HEAD_NAMES[head].toLowerCase()}` }, [header, ...rows])]),
+  );
+  renderConfusion(evaluation, head);
+}
+/* What the model answered for each labeled condition: each row is the labeled condition as shares of
+   its frames, so a row's off-diagonal cells are its mistakes. Follows the section's model choice. */
+function renderConfusion(evaluation, head) {
+  const holder = document.getElementById("overview-confusion");
+  if (!evaluation[head] || !evaluation[head].confusion) { holder.hidden = true; return; }
+  const { classes, matrix } = evaluation[head].confusion;
+  const name = label => CLASSIFIER_CLASS_NAMES[label] || label;
+  const header = element("tr", {}, [element("th", { text: "Labeled condition" }), element("th", { class: "number", text: "Frames" }),
+    ...classes.map(label => element("th", { class: "confusion-answer", text: name(label) }))]);
+  const rows = classes.map((label, row) => {
+    const total = matrix[row].reduce((sum, count) => sum + count, 0);
+    return element("tr", {}, [element("th", { scope: "row", text: name(label) }), element("td", { class: "number", text: formatNumber(total) }),
+      ...matrix[row].map((count, column) => {
+        const share = total ? count / total : 0;
+        const cell = element("td", { class: row === column ? "confusion-cell is-right" : "confusion-cell",
+          text: count ? `${Math.round(share * 100)}%` : "–", title: `${name(label)}: the model said ${name(classes[column]).toLowerCase()} for ${count} of ${total} frames` });
+        if (row !== column && count) cell.style.setProperty("--share", share.toFixed(3));
+        return cell;
+      })]);
+  });
+  holder.hidden = false;
+  holder.replaceChildren(
+    element("h3", { text: "What the model says instead" }),
+    element("p", { class: "panel-note", text: "Each row is a condition our team labeled; across the row is what the model answered. The outlined cell is a right answer; the shaded cells are its mistakes." }),
+    element("div", { class: "confusion-scroll" }, element("table", { class: "overview-table confusion" }, [
+      element("thead", {}, [element("tr", {}, [element("th", { colspan: 2 }), element("th", { class: "confusion-said", colspan: classes.length, text: "Model says" })]), header]),
+      element("tbody", {}, rows)])));
+}
+
+/* ------------------------------------------------------------ map */
+const nebraskaOutline = [[-104.053, 43.0], [-98.5, 43.0], [-98.03, 42.76], [-97.6, 42.85], [-97.2, 42.85], [-96.9, 42.73], [-96.63, 42.55], [-96.45, 42.49], [-96.35, 42.22], [-96.13, 41.97], [-96.08, 41.6], [-95.93, 41.4], [-95.87, 41.05], [-95.85, 40.7], [-95.65, 40.45], [-95.31, 40.0], [-102.05, 40.0], [-102.05, 41.0], [-104.053, 41.0]];
+const mapBounds = { west: -104.4, east: -95.1, north: 43.25, south: 39.75 };
+const longitudeScale = Math.cos(41.5 * Math.PI / 180);
+const mapWidth = 900, mapHeight = Math.round(mapWidth * (mapBounds.north - mapBounds.south) / ((mapBounds.east - mapBounds.west) * longitudeScale));
+function mapX(longitude) { return (longitude - mapBounds.west) / (mapBounds.east - mapBounds.west) * mapWidth; }
+function mapY(latitude) { return (mapBounds.north - latitude) / (mapBounds.north - mapBounds.south) * mapHeight; }
+
+/* Each marker is drawn around (0, 0) inside a group placed at its map position; zooming scales the
+   group by 1 / zoom, so markers keep their size on screen while the map grows. */
+function mapMark(x, y, shape) {
+  const group = svgElement("g", { class: "map-mark", "data-x": x, "data-y": y });
+  group.append(shape);
+  return group;
+}
+
+/* Interstates and US highways (NEBRASKA_ROADS, from dashboard_roads.js): each line is
+   [longitude, latitude, step, step, ...] in integer steps of roads.step degrees, each point relative to the last. */
+function roadPath(lines, step) {
+  return lines.map(line => {
+    let longitude = line[0], latitude = line[1];
+    let path = `M${mapX(longitude * step).toFixed(1)} ${mapY(latitude * step).toFixed(1)}`;
+    for (let index = 2; index < line.length; index += 2) {
+      longitude += line[index]; latitude += line[index + 1];
+      path += `L${mapX(longitude * step).toFixed(1)} ${mapY(latitude * step).toFixed(1)}`;
+    }
+    return path;
+  }).join("");
+}
+/* The lines between counties (NEBRASKA_COUNTIES, from dashboard_counties.js), drawn under the roads. */
+function drawCounties(svg) {
+  if (typeof NEBRASKA_COUNTIES === "undefined") return;
+  svg.append(svgElement("path", { class: "county-lines", d: roadPath(NEBRASKA_COUNTIES.lines, NEBRASKA_COUNTIES.step) }));
+}
+function drawRoads(svg) {
+  if (typeof NEBRASKA_ROADS === "undefined") return;
+  const roads = NEBRASKA_ROADS;
+  svg.append(svgElement("path", { class: "road is-us", d: roadPath(roads.us, roads.step) }),
+    svgElement("path", { class: "road is-interstate", d: roadPath(roads.interstate, roads.step) }));
+}
+
+/* Camera sites: the views of one camera pole (East, West, ramps…) share a location, so the map draws one marker
+   per site and the sidebar switches between its views. */
+function siteKey(camera) { return `${Number(camera.latitude).toFixed(4)},${Number(camera.longitude).toFixed(4)}`; }
+function siteName(camera) { const parts = camera.camera_name.split(":"); return parts.length > 2 ? parts.slice(0, -1).join(":").trim() : camera.camera_name; }
+function viewName(camera) { const parts = camera.camera_name.split(":"); return parts.length > 2 ? parts[parts.length - 1].trim() : camera.camera_name; }
+const VIEW_ORDER = ["East", "West", "North", "South"];
+function viewRank(camera) { const index = VIEW_ORDER.indexOf(viewName(camera)); return index < 0 ? VIEW_ORDER.length : index; }
+function cameraSites() {
+  if (!state.cameraSites) {
+    const sites = new Map();
+    for (const camera of state.summary.cameras) {
+      if (camera.latitude == null || camera.longitude == null) continue;
+      const key = siteKey(camera);
+      if (!sites.has(key)) sites.set(key, { key, name: siteName(camera), latitude: camera.latitude, longitude: camera.longitude, views: [] });
+      sites.get(key).views.push(camera);
+    }
+    for (const site of sites.values()) site.views.sort((a, b) => viewRank(a) - viewRank(b) || viewName(a).localeCompare(viewName(b)));
+    state.cameraSites = sites;
+  }
+  return state.cameraSites;
+}
+function siteOf(camera) { return cameraSites().get(siteKey(camera)); }
+/* The view a click on a site opens: the one already open there, else the first that is still sending frames. */
+function siteView(site) {
+  const open = site.views.find(camera => camera.camera_view_id === state.selectedCameraId);
+  return open || site.views.find(camera => !camera.is_silent) || site.views[0];
+}
+function siteTooltip(site) {
+  const first = site.views[0];
+  const silent = site.views.filter(camera => camera.is_silent).length;
+  return [site.name, site.views.length > 1 ? `${site.views.length} views` : null, silent ? `${silent} with no new frame in 60 min` : null,
+    first.nearest_station_id ? `nearest airport ${first.nearest_station_id}, ${formatDistance(first.nearest_station_distance_kilometers)}` : `no airport within ${STATION_RANGE_TEXT}`]
+    .filter(Boolean).join("\n");
+}
+
+function renderMap() {
+  state.mapMarks = [];
+  const svg = svgElement("svg", { viewBox: `0 0 ${mapWidth} ${mapHeight}`, role: "img", "aria-label": "Map of Nebraska with its interstates and US highways, and camera and airport locations" });
+  svg.append(svgElement("polygon", { class: "state-shape", points: nebraskaOutline.map(([longitude, latitude]) => `${mapX(longitude)},${mapY(latitude)}`).join(" ") }));
+  drawCounties(svg);
+  drawRoads(svg);
+  const stationsById = new Map(state.summary.stations.map(station => [station.station_id, station]));
+  for (const station of state.summary.stations) {
+    if (station.latitude === null) continue;
+    const mark = svgElement("rect", { class: "station-mark", "data-categories": "airport", "data-station": station.station_id,
+      x: -4.5, y: -4.5, width: 9, height: 9, transform: "rotate(45)", tabindex: 0, "aria-label": `Airport ${station.station_id}` });
+    mark.addEventListener("mousemove", event => showTooltip(event, stationTooltip(station)));
+    mark.addEventListener("mouseleave", hideTooltip);
+    whenChosen(mark, () => selectAirport(station.station_id));
+    svg.append(registerMapMark(mapMark(mapX(station.longitude), mapY(station.latitude), mark),
+      { kind: "airport", label: `${station.station_id}${station.station_name ? `${SEPARATOR}${station.station_name}` : ""}`, choose: () => selectAirport(station.station_id) }));
+  }
+  for (const station of state.summary.road_weather_stations || []) {
+    const isQuiet = !station.reading_count_last_24_hours;
+    const mark = svgElement("polygon", { class: `road-weather-mark${isQuiet ? " is-quiet" : ""}`, "data-categories": "road-weather", "data-road-station": station.station_id,
+      points: "0,-5.5 5,3.5 -5,3.5", tabindex: 0, "aria-label": `Road weather station ${station.station_name || station.station_id}` });
+    mark.addEventListener("mousemove", event => showTooltip(event, roadWeatherTooltip(station)));
+    mark.addEventListener("mouseleave", hideTooltip);
+    whenChosen(mark, () => selectRoadStation(station.station_id));
+    svg.append(registerMapMark(mapMark(mapX(station.longitude), mapY(station.latitude), mark),
+      { kind: "road-weather", label: station.station_name || station.station_id, choose: () => selectRoadStation(station.station_id) }));
+  }
+  drawSigns(svg);
+  state.cameraSites = null;
+  for (const site of cameraSites().values()) {
+    const allSilent = site.views.every(camera => camera.is_silent), anySilent = site.views.some(camera => camera.is_silent);
+    const hasAirport = Boolean(site.views[0].nearest_station_id), isGroup = site.views.length > 1;
+    const dotClasses = ["camera-dot", allSilent ? "is-silent" : "", hasAirport ? "" : "is-hollow", isGroup ? "is-site" : ""].filter(Boolean).join(" ");
+    const dotCategories = [anySilent ? "camera-silent" : "", allSilent ? "" : "camera-updating", hasAirport ? "" : "camera-no-airport"].filter(Boolean).join(" ");
+    const shape = svgElement("g", { class: "camera-site", "data-categories": dotCategories, tabindex: 0,
+      "aria-label": `${site.name}${isGroup ? `, ${site.views.length} camera views` : ""}` });
+    shape.append(svgElement("circle", { class: dotClasses, cx: 0, cy: 0, r: isGroup ? 6.2 : 4.2, "data-site": site.key }));
+    if (isGroup) {
+      const count = svgElement("text", { class: "site-count", x: 0, y: 2.6, "text-anchor": "middle" });
+      count.textContent = site.views.length;
+      shape.append(count);
+    }
+    whenChosen(shape, () => selectCamera(siteView(site).camera_view_id, false));
+    shape.addEventListener("mousemove", event => showTooltip(event, siteTooltip(site)));
+    shape.addEventListener("mouseleave", hideTooltip);
+    svg.append(registerMapMark(mapMark(mapX(site.longitude), mapY(site.latitude), shape),
+      { kind: "camera", label: `${site.name}${isGroup ? ` (${site.views.length} views)` : ""}`, choose: () => selectCamera(siteView(site).camera_view_id, false) }));
+  }
+  document.getElementById("map-canvas").replaceChildren(svg);
+  state.stationsById = stationsById;
+  state.mapView = { x: 0, y: 0, width: mapWidth, height: mapHeight };
+  setUpMapZoom(svg);
+  applyMapView();
+  highlightMapCategory(state.pinnedMapCategory || null);
+  applyMapArea();
+  setMapSelecting(Boolean(state.mapSelecting));
+}
+
+/* NDOT message signs: a small board, lit amber while 511 lists it as showing a message, gray once it
+   drops off 511's list (most likely blank). Drawn under the camera dots. */
+function signIsLit(sign) { return sign.sign_status === "DISPLAYING_MESSAGE"; }
+function signLines(text) { return text ? text.split(" / ").map(line => line.trim()).filter(Boolean) : []; }
+function signTooltip(sign) {
+  const lines = [`Message sign${SEPARATOR}${sign.sign_name || sign.sign_id}`];
+  if (signIsLit(sign)) {
+    lines.push(...(sign.message_text ? signLines(sign.message_text) : ["(a picture message)"]));
+    if (sign.message_since_utc) lines.push(`showing this since at least ${formatLocalTime(sign.message_since_utc)}`);
+  } else lines.push(`most likely blank: not on 511's list since ${formatLocalTime(sign.message_since_utc)}`);
+  return lines.join("\n");
+}
+function drawSigns(svg) {
+  const signs = state.summary.electronic_signs || [];
+  document.querySelectorAll('.map-legend [data-legend="sign"]').forEach(entry => { entry.hidden = !signs.length; });
+  for (const sign of signs) {
+    const lit = signIsLit(sign);
+    const shape = svgElement("g", { class: `sign-mark${lit ? " is-lit" : ""}`, "data-categories": "sign",
+      "data-sign": sign.sign_id, tabindex: 0, "aria-label": `Message sign ${sign.sign_name || sign.sign_id}` });
+    shape.append(svgElement("rect", { x: -6, y: -4.5, width: 12, height: 8, rx: 1.2 }));
+    if (lit) shape.append(svgElement("path", { class: "sign-text", d: "M-3.6 -1.6H3.6M-3.6 1.2H2" }));
+    whenChosen(shape, () => selectSign(sign.sign_id));
+    shape.addEventListener("mousemove", event => showTooltip(event, signTooltip(sign)));
+    shape.addEventListener("mouseleave", hideTooltip);
+    svg.append(registerMapMark(mapMark(mapX(sign.longitude), mapY(sign.latitude), shape),
+      { kind: "sign", label: sign.sign_name || sign.sign_id, choose: () => selectSign(sign.sign_id) }));
+  }
+}
+
+const SIGN_DIRECTIONS = { eastbound: "Eastbound", westbound: "Westbound", northbound: "Northbound", southbound: "Southbound" };
+function signBoard(status, text, imageUrl) {
+  if (status !== "DISPLAYING_MESSAGE") return element("div", { class: "sign-board is-blank", text: "blank" });
+  if (imageUrl && !text) return element("img", { class: "sign-picture", src: imageUrl, alt: "The sign's picture message, from 511", loading: "lazy" });
+  return element("div", { class: "sign-board" }, signLines(text).map(line => element("div", { text: line })));
+}
+/* The sidebar's contents (null parts left out). */
+function showDetail(...parts) { document.getElementById("camera-detail").replaceChildren(...parts.filter(Boolean)); }
+/* A map mark opens in the sidebar with Enter; clicks are handled by the map as a whole (chooseAtPoint), which
+   gives every mark a target larger than itself and asks which one was meant when several are under the pointer. */
+function whenChosen(mark, choose) {
+  mark.addEventListener("keydown", event => { if (event.key === "Enter") choose(); });
+}
+function registerMapMark(group, mark) {
+  state.mapMarks.push({ ...mark, x: Number(group.dataset.x), y: Number(group.dataset.y), group });
+  return group;
+}
+const MAP_HIT_PIXELS = 10;          // a click this close to a mark's center counts as on it
+const MAP_TIE_PIXELS = 4;           // marks this much farther than the nearest are not what was clicked
+const MAP_CHOOSER_MAXIMUM = 6;      // more marks than this under one click: zoom in rather than list them
+const MAP_KIND_NAMES = { camera: "Camera", sign: "Message sign", "road-weather": "Road weather station", airport: "Airport" };
+const MAP_KIND_ORDER = ["camera", "sign", "road-weather", "airport"];   // drawing order is the reverse: cameras on top
+function chooseAtPoint(svg, event) {
+  closeMapChooser();
+  if (state.mapDragged) return;
+  const box = svg.getBoundingClientRect(), pixelsPerUnit = box.width / state.mapView.width;
+  const point = mapPoint(svg, event.clientX, event.clientY);
+  const highlighting = svg.classList.contains("is-highlighting");
+  const near = state.mapMarks
+    .filter(mark => !highlighting || mark.group.querySelector(".is-highlighted"))
+    .map(mark => ({ mark, distance: Math.hypot(mark.x - point.x, mark.y - point.y) * pixelsPerUnit }))
+    .filter(({ distance }) => distance <= MAP_HIT_PIXELS)
+    .sort((a, b) => a.distance - b.distance);
+  if (!near.length) return;
+  // Only marks about as close as the nearest one are in question; a crowd too big to list zooms in instead.
+  const tied = near.filter(({ distance }) => distance <= near[0].distance + MAP_TIE_PIXELS);
+  if (tied.length === 1) { tied[0].mark.choose(); return; }
+  if (tied.length > MAP_CHOOSER_MAXIMUM && mapZoom() < MAP_MAXIMUM_ZOOM - 0.001) { zoomMap(4, point.x, point.y); return; }
+  openMapChooser(tied.map(({ mark }) => mark).sort((a, b) => MAP_KIND_ORDER.indexOf(a.kind) - MAP_KIND_ORDER.indexOf(b.kind)),
+    event.clientX - box.left, event.clientY - box.top, point);
+}
+/* A small list at the click for marks that sit on top of each other, with a way to zoom in instead. */
+function openMapChooser(marks, left, top, point) {
+  const frame = document.querySelector(".map-frame");
+  const chooser = element("div", { class: "map-chooser", role: "menu", "aria-label": "Which one?" }, [
+    ...marks.map(mark => {
+      const button = element("button", { type: "button", role: "menuitem", class: `map-chooser-item is-${mark.kind}` }, [
+        element("span", { class: "map-chooser-icon", "aria-hidden": "true" }),
+        element("span", {}, [element("span", { class: "map-chooser-kind", text: MAP_KIND_NAMES[mark.kind] }), element("strong", { text: mark.label })])]);
+      button.addEventListener("click", () => { closeMapChooser(); mark.choose(); });
+      return button;
+    }),
+    mapZoom() < MAP_MAXIMUM_ZOOM - 0.001 ? (() => {
+      const zoom = element("button", { type: "button", role: "menuitem", class: "map-chooser-zoom", text: "Zoom in here" });
+      zoom.addEventListener("click", () => { closeMapChooser(); zoomMap(4, point.x, point.y); });
+      return zoom;
+    })() : null,
+  ].filter(Boolean));
+  frame.append(chooser);
+  const width = chooser.offsetWidth, height = chooser.offsetHeight;
+  chooser.style.left = `${Math.max(4, Math.min(left + 8, frame.clientWidth - width - 4))}px`;
+  chooser.style.top = `${top + 8 + height > frame.clientHeight ? Math.max(4, top - height - 8) : top + 8}px`;
+  chooser.querySelector("button").focus({ preventScroll: true });
+  hideTooltip();
+}
+function closeMapChooser() { document.querySelectorAll(".map-chooser").forEach(chooser => chooser.remove()); }
+/* Marks the one map mark (selector) as selected, drawn on top; the sidebar then shows it. */
+function markSelected(selector) {
+  document.querySelectorAll("#map-canvas .is-selected").forEach(mark => mark.classList.remove("is-selected"));
+  const mark = selector && document.querySelector(selector);
+  if (mark) { mark.classList.add("is-selected"); const group = mark.closest(".map-mark"); group.parentNode.append(group); }
+}
+/* Something other than a camera in the sidebar: no camera stays selected, and the address loses its camera. */
+function selectOther(selector) {
+  state.selectedCameraId = null;
+  markSelected(selector);
+  document.querySelectorAll("#classify-camera-tiles .tile.is-selected").forEach(tile => tile.classList.remove("is-selected"));
+  if (location.hash) try { history.replaceState(null, "", location.pathname + location.search); } catch (error) { /* optional */ }
+}
+function selectSign(signId) {
+  const sign = (state.summary.electronic_signs || []).find(candidate => candidate.sign_id === signId);
+  if (!sign) return;
+  selectOther(`.sign-mark[data-sign="${CSS.escape(signId)}"]`);
+  renderSignDetail(sign);
+}
+function renderSignDetail(sign) {
+  const lit = signIsLit(sign);
+  const placement = [sign.road_name, SIGN_DIRECTIONS[sign.travel_direction]].filter(Boolean).join(SEPARATOR);   // the title carries the milepost
+  const facts = [
+    [lit ? "Showing this since" : "Blank since", sign.message_since_utc ? `at least ${formatLocalTime(sign.message_since_utc)} (${formatAge(sign.message_since_utc)})` : "–"],
+    ["Where", sign.city_name || "–"],
+    ["Sign type", sign.sign_display_type === "VMS_IMAGE" ? "Picture sign" : "Text sign"],
+    ["First seen on 511", sign.first_seen_at_utc ? formatLocalTime(sign.first_seen_at_utc) : "–"],
+    ["Signs last checked", state.summary.signs_checked_at_utc ? `${formatLocalTime(state.summary.signs_checked_at_utc)} (${formatAge(state.summary.signs_checked_at_utc)})` : "–"],
+  ];
+  const history = (sign.message_history || []).map(change => element("li", {}, [
+    element("span", { class: "mono", text: formatLocalTime(change.observed_at_utc) }),
+    element("span", { text: change.sign_status === "DISPLAYING_MESSAGE" ? (change.message_text || "(a picture message)") : "blank (dropped off 511's list)" }),
+  ]));
+  showDetail(
+    signBoard(sign.sign_status, sign.message_text, sign.message_image_url),
+    element("div", { class: "detail-title", text: sign.sign_name || sign.sign_id }),
+    element("div", { class: "detail-meta" }, [element("span", { class: "mono", text: sign.sign_id }), element("span", { text: placement })]),
+    sign.sign_page_url ? element("div", { class: "detail-meta" }, element("a", { href: sign.sign_page_url, target: "_blank", rel: "noopener", text: "Open on 511" })) : null,
+    element("dl", { class: "facts" }, facts.flatMap(([term, value]) => [element("dt", { text: term }), element("dd", { text: value })])),
+    history.length ? element("div", { class: "small-chart-label" }, element("span", { text: "Latest message changes, newest first" })) : null,
+    history.length ? element("ol", { class: "sign-history" }, history) : null);
+}
+
+/* ------------------------------------------------------------ map zoom */
+const MAP_MAXIMUM_ZOOM = 10;
+function mapZoom() { return mapWidth / state.mapView.width; }
+function applyMapView() {
+  const svg = document.querySelector("#map-canvas svg");
+  if (!svg) return;
+  const view = state.mapView, scale = 1 / mapZoom();
+  svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.width} ${view.height}`);
+  for (const mark of svg.querySelectorAll(".map-mark")) {
+    mark.setAttribute("transform", `translate(${mark.dataset.x} ${mark.dataset.y}) scale(${scale})`);
+  }
+  svg.classList.toggle("is-zoomed", mapZoom() > 1.001);
+  closeMapChooser();
+  document.getElementById("map-zoom-out").disabled = mapZoom() <= 1.001;
+  document.getElementById("map-zoom-in").disabled = mapZoom() >= MAP_MAXIMUM_ZOOM - 0.001;
+}
+/* Zoom by factor around (x, y) in map units, keeping that point under the pointer; stays within the state. */
+function zoomMap(factor, x = state.mapView.x + state.mapView.width / 2, y = state.mapView.y + state.mapView.height / 2) {
+  const view = state.mapView;
+  const zoom = Math.min(MAP_MAXIMUM_ZOOM, Math.max(1, mapZoom() * factor));
+  const width = mapWidth / zoom, height = mapHeight / zoom;
+  state.mapView = clampMapView({ x: x - (x - view.x) * width / view.width, y: y - (y - view.y) * height / view.height, width, height });
+  applyMapView();
+}
+function clampMapView(view) {
+  return { ...view, x: Math.min(mapWidth - view.width, Math.max(0, view.x)), y: Math.min(mapHeight - view.height, Math.max(0, view.y)) };
+}
+/* A screen point (client coordinates) in map units. */
+function mapPoint(svg, clientX, clientY) {
+  const box = svg.getBoundingClientRect(), view = state.mapView;
+  return { x: view.x + (clientX - box.left) / box.width * view.width, y: view.y + (clientY - box.top) / box.height * view.height };
+}
+/* Ctrl/⌘ + scroll or a trackpad pinch zooms (a plain scroll still scrolls the page); double-click
+   zooms in; dragging pans once zoomed. A drag never counts as a click on a camera. */
+function setUpMapZoom(svg) {
+  svg.addEventListener("click", event => chooseAtPoint(svg, event));
+  if (!state.mapChooserBound) {
+    state.mapChooserBound = true;
+    document.addEventListener("keydown", event => { if (event.key === "Escape") closeMapChooser(); });
+    document.addEventListener("pointerdown", event => {
+      if (!event.target.closest(".map-chooser") && !event.target.closest("#map-canvas svg")) closeMapChooser();
+    });
+  }
+  svg.addEventListener("wheel", event => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    const point = mapPoint(svg, event.clientX, event.clientY);
+    zoomMap(Math.exp(-event.deltaY * 0.01), point.x, point.y);
+  }, { passive: false });
+  svg.addEventListener("dblclick", event => {
+    if (state.mapSelecting) return;
+    const point = mapPoint(svg, event.clientX, event.clientY);
+    zoomMap(event.shiftKey ? 0.5 : 2, point.x, point.y);
+  });
+  let drag = null, areaDrag = null;
+  svg.addEventListener("pointerdown", event => {
+    state.mapDragged = false;
+    if (event.button !== 0) return;
+    if (areaDrag) { cancelAreaDrag(); return; }   // a second finger or button: no box
+    if (state.mapSelecting || event.shiftKey) {   // select an area instead of panning
+      closeMapChooser();
+      areaDrag = { clientX: event.clientX, clientY: event.clientY, pointerId: event.pointerId, start: mapPoint(svg, event.clientX, event.clientY), box: null };
+      try { svg.setPointerCapture(event.pointerId); } catch { /* the release then counts on the map only */ }
+      state.mapDragged = true;                    // in select mode a click never opens a camera
+      return;
+    }
+    if (mapZoom() <= 1.001) return;
+    drag = { clientX: event.clientX, clientY: event.clientY, view: { ...state.mapView } };
+  });
+  svg.addEventListener("pointermove", event => {
+    if (areaDrag) {
+      if (event.pointerId !== areaDrag.pointerId) return;
+      if (!areaDrag.box && Math.hypot(event.clientX - areaDrag.clientX, event.clientY - areaDrag.clientY) < 4) return;
+      if (!areaDrag.box) {
+        hideTooltip();
+        areaDrag.box = svgElement("rect", { class: "map-area-box" });
+        svg.append(areaDrag.box);
+      }
+      const point = mapPoint(svg, event.clientX, event.clientY), start = areaDrag.start;
+      areaDrag.bounds = { x0: Math.min(point.x, start.x), y0: Math.min(point.y, start.y), x1: Math.max(point.x, start.x), y1: Math.max(point.y, start.y) };
+      const { x0, y0, x1, y1 } = areaDrag.bounds;
+      for (const [name, value] of Object.entries({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 })) areaDrag.box.setAttribute(name, value);
+      return;
+    }
+    if (!drag) return;
+    const box = svg.getBoundingClientRect();
+    const dx = event.clientX - drag.clientX, dy = event.clientY - drag.clientY;
+    if (!state.mapDragged && Math.hypot(dx, dy) < 4) return;
+    if (!state.mapDragged) { state.mapDragged = true; svg.setPointerCapture(event.pointerId); svg.classList.add("is-dragging"); hideTooltip(); }
+    state.mapView = clampMapView({ ...drag.view, x: drag.view.x - dx / box.width * drag.view.width, y: drag.view.y - dy / box.height * drag.view.height });
+    applyMapView();
+  });
+  const cancelAreaDrag = () => { if (areaDrag && areaDrag.box) areaDrag.box.remove(); areaDrag = null; };
+  state.cancelAreaDrag = cancelAreaDrag;
+  const endDrag = event => {
+    if (areaDrag && event.pointerId !== areaDrag.pointerId) return;
+    if (areaDrag && areaDrag.box && event.type === "pointerup") {
+      const bounds = areaDrag.bounds;
+      cancelAreaDrag();
+      if (state.summary.cameras.some(camera => cameraInArea(camera, bounds))) { setMapSelecting(false); setMapArea(bounds); }
+      else showAreaHint("No cameras in that box. Drag again, or Cancel.");
+    } else cancelAreaDrag();
+    drag = null; svg.classList.remove("is-dragging");
+  };
+  svg.addEventListener("pointerup", endDrag);
+  svg.addEventListener("pointercancel", endDrag);
+}
+function bindMapZoomButtons() {
+  document.getElementById("map-zoom-in").addEventListener("click", () => zoomMap(2));
+  document.getElementById("map-zoom-out").addEventListener("click", () => zoomMap(0.5));
+  document.getElementById("map-zoom-reset").addEventListener("click", () => { state.mapView = { x: 0, y: 0, width: mapWidth, height: mapHeight }; applyMapView(); });
+  document.getElementById("map-select-area").addEventListener("click", () => setMapSelecting(!state.mapSelecting));
+  document.getElementById("map-area-clear").addEventListener("click", () => setMapArea(null));
+  document.addEventListener("keydown", event => {   // Esc: drop a box being drawn, and leave select mode
+    if (event.key !== "Escape") return;
+    if (state.cancelAreaDrag) state.cancelAreaDrag();
+    if (state.mapSelecting) setMapSelecting(false);
+  });
+  // a click outside an open filter dropdown closes it
+  document.addEventListener("click", event => {
+    if (event.target.closest(".filter-dropdown")) return;
+    state.openLiveFilter = null;
+    document.querySelectorAll(".filter-dropdown[open]").forEach(dropdown => { dropdown.open = false; });
+  });
+}
+
+/* Hovering or focusing a legend entry fades everything else on the map; clicking pins it (for touch). */
+function highlightMapCategory(category) {
+  const svg = document.querySelector("#map-canvas svg");
+  if (!svg) return;
+  svg.classList.toggle("is-highlighting", Boolean(category));
+  for (const mark of svg.querySelectorAll("[data-categories]")) {
+    mark.classList.toggle("is-highlighted", Boolean(category) && mark.dataset.categories.split(" ").includes(category));
+  }
+}
+function setPinnedMapCategory(category) {
+  state.pinnedMapCategory = category;
+  document.querySelectorAll(".map-legend [data-legend]").forEach(entry => {
+    const isPinned = entry.dataset.legend === category;
+    entry.classList.toggle("is-pinned", isPinned);
+    entry.setAttribute("aria-pressed", String(isPinned));
+  });
+}
+
+
+function setUpMapLegend() {
+  const entries = document.querySelectorAll(".map-legend [data-legend]");
+  const restore = () => highlightMapCategory(state.pinnedMapCategory || null);
+  for (const entry of entries) {
+    const category = entry.dataset.legend;
+    entry.addEventListener("mouseenter", () => highlightMapCategory(category));
+    entry.addEventListener("focus", () => highlightMapCategory(category));
+    entry.addEventListener("mouseleave", restore);
+    entry.addEventListener("blur", restore);
+    const togglePin = () => {
+      setPinnedMapCategory(state.pinnedMapCategory === category ? null : category);
+      highlightMapCategory(state.pinnedMapCategory || category);
+    };
+    entry.addEventListener("click", togglePin);
+    entry.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); togglePin(); } });
+  }
+}
+
+
+
+/* ------------------------------------------------------------ airport and road weather station detail */
+function factList(facts) {
+  return element("dl", { class: "facts" }, facts.flatMap(([term, value]) => [element("dt", { text: term }), element("dd", { text: value })]));
+}
+/* The cameras that take their weather from a station, as buttons that open each camera. */
+function cameraButtons(cameras, label) {
+  if (!cameras.length) return [];
+  const nameCounts = {};
+  for (const camera of cameras) nameCounts[camera.camera_name] = (nameCounts[camera.camera_name] || 0) + 1;
+  const list = element("div", { class: "detail-cameras" }, cameras.sort((a, b) => a.longitude - b.longitude).map(camera => {
+    const name = nameCounts[camera.camera_name] > 1 ? `${camera.camera_name} (${camera.camera_view_id})` : camera.camera_name;   // two views can share a name
+    const button = element("button", { class: "chip", type: "button", text: name.replace(/^I-80: /, ""), title: camera.camera_view_id });
+    button.addEventListener("click", () => selectCamera(camera.camera_view_id, false));
+    return button;
+  }));
+  return [element("div", { class: "small-chart-label" }, element("span", { text: `${label} (${cameras.length})` })), list];
+}
+function selectAirport(stationId) {
+  const station = state.stationsById.get(stationId);
+  if (!station) return;
+  selectOther(`.station-mark[data-station="${CSS.escape(stationId)}"]`);
+  const latest = station.latest, temperature = station.latest_temperature;
+  const wind = latest && latest.wind_speed_knots !== null && latest.wind_speed_knots !== undefined
+    ? `${formatNumber(latest.wind_speed_knots * 1.15078)} mph` + (latest.wind_gust_knots ? `, gusts ${formatNumber(latest.wind_gust_knots * 1.15078)} mph` : "") : "–";
+  const facts = [
+    ["Reports", describeReportInterval(station, true)],
+    ["Latest report", latest ? `${formatLocalTime(latest.observed_at_utc)} (${formatAge(latest.observed_at_utc)})` : "none in the data"],
+    ["How far you can see", latest ? formatVisibility(latest.visibility_miles, latest.is_visibility_at_reporting_maximum) : "–"],
+    ["Weather", latest ? describeWeather(latest.raw_present_weather_codes) : "–"],
+    ["Cloud ceiling", latest && latest.cloud_ceiling_feet ? `${formatNumber(latest.cloud_ceiling_feet)} ft` : latest ? "none reported" : "–"],
+    [`Temperature${SEPARATOR}dew point`, temperature ? `${formatNumber(temperature.air_temperature_fahrenheit)} °F${SEPARATOR}${formatNumber(temperature.dew_point_fahrenheit)} °F` : "–"],
+    ["Humidity", temperature && temperature.relative_humidity_percent !== null ? `${formatNumber(temperature.relative_humidity_percent)}%` : "–"],
+    ["Wind", wind],
+  ];
+  const cameras = state.summary.cameras.filter(camera => camera.nearest_station_id === stationId);
+  showDetail(
+    element("div", { class: "detail-title", text: `Airport ${station.station_id}` }),
+    element("div", { class: "detail-meta" }, [element("span", { class: "mono", text: station.network_name || "" }),
+      element("span", { text: "Airport weather station (ASOS/AWOS)" })]),
+    factList(facts),
+    latest && latest.raw_weather_report_text ? element("div", { class: "small-chart-label" }, element("span", { text: "The report as sent (METAR)" })) : null,
+    latest && latest.raw_weather_report_text ? element("p", { class: "mono raw-report", text: latest.raw_weather_report_text }) : null,
+    ...cameraButtons(cameras, "Cameras that use this airport's weather"));
+}
+function selectRoadStation(stationId) {
+  const station = (state.summary.road_weather_stations || []).find(candidate => candidate.station_id === stationId);
+  if (!station) return;
+  selectOther(`.road-weather-mark[data-road-station="${CSS.escape(stationId)}"]`);
+  const has = value => value !== null && value !== undefined;
+  const facts = [["County", station.county_name || "–"]];
+  if (!station.is_listed_as_online) facts.push(["Status", "NDOT lists it as offline"]);
+  if (station.latest_observed_at_utc) {
+    facts.push(["Latest reading", `${formatLocalTime(station.latest_observed_at_utc)} (${formatAge(station.latest_observed_at_utc)})`]);
+    if (has(station.air_temperature_fahrenheit)) facts.push(["Air temperature", `${formatNumber(station.air_temperature_fahrenheit, 1)} °F`]);
+    if (has(station.pavement_temperature_fahrenheit)) facts.push(["Pavement temperature", `${formatNumber(station.pavement_temperature_fahrenheit, 1)} °F`]);
+    if (has(station.wind_speed_knots)) facts.push(["Wind", `${formatNumber(station.wind_speed_knots * 1.15078)} mph`]);
+    facts.push(["Readings, last 24 hours", formatNumber(station.reading_count_last_24_hours || 0)]);
+  }
+  const cameras = state.summary.cameras.filter(camera => camera.road_station_id === stationId);
+  showDetail(
+    element("div", { class: "detail-title", text: station.station_name || station.station_id }),
+    element("div", { class: "detail-meta" }, [element("span", { class: "mono", text: station.station_id }), element("span", { text: "NDOT road weather station (RWIS)" })]),
+    factList(facts),
+    station.latest_observed_at_utc ? null : element("p", { class: "panel-note", text: "No readings have come in from this station." }),
+    ...cameraButtons(cameras, "Cameras paired with this station"));
+}
+
+function roadWeatherTooltip(station) {
+  const lines = [`Road weather station ${station.station_id}`, station.station_name || "", `NDOT RWIS${SEPARATOR}no visibility sensor data`];
+  if (station.latest_observed_at_utc) {
+    lines.push(`latest reading ${formatLocalTime(station.latest_observed_at_utc)}:`);
+    if (station.air_temperature_fahrenheit !== null) lines.push(`air ${formatNumber(station.air_temperature_fahrenheit)} °F`);
+    if (station.pavement_temperature_fahrenheit !== null) lines.push(`pavement ${formatNumber(station.pavement_temperature_fahrenheit)} °F`);
+    if (station.wind_speed_knots !== null) lines.push(`wind ${formatNumber(station.wind_speed_knots * 1.15078)} mph`);
+  }
+  lines.push(station.reading_count_last_24_hours ? `${station.reading_count_last_24_hours} readings in the last 24 hours of data` : "no readings in the last 24 hours of data");
+  return lines.filter(Boolean).join("\n");
+}
+
+function stationTooltip(station) {
+  const latest = station.latest, temperature = station.latest_temperature;
+  const lines = [`Airport ${station.station_id} (${station.network_name})${SEPARATOR}nearest to ${station.cameras_served} camera views`,
+    describeReportInterval(station, true)];
+  if (latest) lines.push(`can see ${formatVisibility(latest.visibility_miles, latest.is_visibility_at_reporting_maximum)} at ${formatLocalTime(latest.observed_at_utc)}`, `weather: ${describeWeather(latest.raw_present_weather_codes)}`);
+  if (temperature) lines.push(`${formatNumber(temperature.air_temperature_fahrenheit)} °F, dew point ${formatNumber(temperature.dew_point_fahrenheit)} °F`);
+  return lines.join("\n");
+}
+
+/* ------------------------------------------------------------ camera detail */
+function cameraById(cameraId) { return state.summary.cameras.find(camera => camera.camera_view_id === cameraId); }
+
+function selectCamera(cameraId, scrollIntoView = true, updateHash = true) {
+  const camera = cameraById(cameraId);
+  if (!camera) return;
+  state.selectedCameraId = cameraId;
+  markSelected(`.camera-dot[data-site="${CSS.escape(siteKey(camera))}"]`);
+  if (updateHash) try { history.replaceState(null, "", `#${cameraId}`); } catch (error) { /* hash updates are optional */ }
+  document.querySelectorAll("#classify-camera-tiles .tile").forEach(tile => tile.classList.toggle("is-selected", tile.dataset.camera === cameraId));
+  renderCameraDetail(camera);
+  if (scrollIntoView) document.getElementById("map").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+
+function renderCameraDetail(camera) {
+  const image = element("div", { class: "detail-image" });
+  applyThumbnail(image, camera);
+  const station = camera.nearest_station_id ? state.stationsById.get(camera.nearest_station_id) : null;
+  const roadStation = camera.road_station_id
+    ? (state.summary.road_weather_stations || []).find(road => road.station_id === camera.road_station_id) : null;
+  const latest = station && station.latest, temperature = station && station.latest_temperature;
+  const badges = [];
+  if (camera.is_silent) badges.push(element("span", { class: "badge badge-warning", text: "No new frame in 60 min" }));
+  const facts = [
+    ["Latest frame", camera.latest_captured_at_utc ? `${formatLocalTime(camera.latest_captured_at_utc)} (${formatAge(camera.latest_captured_at_utc)})` : "none yet"],
+    ["Nearest airport", station ? `${station.station_id}, ${formatDistance(camera.nearest_station_distance_kilometers)}` : `none within ${STATION_RANGE_TEXT}`],
+    ["Weather", latest ? describeWeather(latest.raw_present_weather_codes) : "–"],
+    ["Visibility", latest ? formatVisibility(latest.visibility_miles, latest.is_visibility_at_reporting_maximum) : "–"],
+    ["Temperature", temperature ? `${formatNumber(temperature.air_temperature_fahrenheit)} °F` : "–"],
+    ["Road sensor", roadStation ? `${roadStation.station_name || roadStation.station_id}, ${formatDistance(camera.road_station_distance_kilometers)}` : `none within ${STATION_RANGE_TEXT}`],
+    ["Road sensor now", roadStation && roadStation.latest_observed_at_utc ? describeRoadReading(roadStation) : "–"],
+  ];
+  const links = element("div", { class: "detail-meta" }, [
+    element("a", { href: camera.camera_page_url, target: "_blank", rel: "noopener", text: "Open on 511" }),
+    element("a", { href: camera.image_url, target: "_blank", rel: "noopener", text: "Current live image" }),
+  ]);
+  const charts = element("div", { class: "small-charts", id: "detail-charts" }, [element("div", { class: "empty", text: "Loading this camera's history…" })]);
+  const site = siteOf(camera);
+  const views = site && site.views.length > 1 ? element("div", { class: "chips detail-views", role: "group", "aria-label": "Camera views at this site" },
+    site.views.map(view => {
+      const chip = element("button", { class: "chip", type: "button", "aria-pressed": String(view === camera), text: viewName(view),
+        title: view.is_silent ? "No new frame in 60 min" : view.camera_view_id });
+      if (view.is_silent) chip.classList.add("is-silent");
+      chip.addEventListener("click", () => selectCamera(view.camera_view_id, false));
+      return chip;
+    })) : null;
+  showDetail(image,
+    element("div", { class: "detail-title", text: site && site.views.length > 1 ? site.name : camera.camera_name }),
+    views,
+    badges.length ? element("div", { class: "detail-meta" }, badges) : null,
+    modelOpinion(camera),
+    factList(facts),
+    links,
+    charts);
+  loadSeries().then(() => { if (state.selectedCameraId === camera.camera_view_id) renderCameraCharts(camera); })
+    .catch(() => charts.replaceChildren(element("div", { class: "empty", text: "History could not be loaded." })));
+}
+
+/* What the pavement model sees in the camera's latest frame: the reading HCC computed with the baselines when there
+   is one (live_predictions.py), else the model run here in the browser on the same frame, dry baseline and crop.
+   The model downloads by itself the first time a camera needs it (about 55 MB, then cached by the browser). */
+function modelOpinion(camera) {
+  const entry = classifyBaseline(camera.camera_view_id);
+  const opinion = element("div", { class: "model-opinion" },
+    element("div", { class: "small-chart-label" }, [element("span", { text: "What the pavement model sees in the latest frame" })]));
+  const note = text => opinion.append(element("p", { class: "panel-note", text }));
+  if (!state.classifyBaselines) {
+    note("Loading the model's frames…");
+  } else if (!entry || !entry.frame) {
+    note("No frame of this camera is ready for the model yet.");
+  } else if (entry.prediction && CURRENT_READING_MODELS.includes(entry.prediction.model)) {
+    opinion.append(conditionBars(entry.prediction.probabilities));
+    note(`Frame of ${formatLocalTime(entry.captured_at_utc)}.`);
+  } else {
+    const result = element("div", { class: "model-opinion-result" });
+    const caption = `Frame of ${formatLocalTime(entry.captured_at_utc)}`;
+    opinion.append(result);
+    runClassifier({ target: result, loadImage: () => fetchBitmap(entry.frame), caption, sunElevation: entry.sun_elevation });
+  }
+  return opinion;
+}
+
+function loadSeries() {
+  if (!state.seriesRequest) state.seriesRequest = fetch(versioned("camera_series.json")).then(response => {
+    if (!response.ok) throw new Error(`camera_series.json: ${response.status}`);
+    return response.json();
+  }).then(series => { state.series = series; });
+  return state.seriesRequest;
+}
+
+function renderCameraCharts(camera) {
+  const container = document.getElementById("detail-charts");
+  const rows = (state.series.cameras[camera.camera_view_id] || []);
+  const seriesStart = parseUtc(state.series.series_start_utc);
+  const timeLabel = minutes => formatLocalTime(new Date(seriesStart.getTime() + minutes * 60000).toISOString(), true);
+  if (!rows.length) { container.replaceChildren(element("div", { class: "empty", text: "No frames with statistics yet." })); return; }
+  const hasFiveMinuteStation = camera.nearest_station_has_five_minute_reports === 1;
+  const hasRoadStation = Boolean(camera.road_station_id);
+  const column = name => state.series.columns.indexOf(name);   // by name, so an older export still charts correctly
+  const chartDefinitions = [];
+  if (hasRoadStation) chartDefinitions.push(
+    ["Road sensor pavement temperature (°F)", column("road_pavement_temperature_fahrenheit"), value => formatNumber(value, 1), null, false],
+    ["Road sensor air temperature (°F)", column("road_air_temperature_fahrenheit"), value => formatNumber(value, 1), null, false]);
+  if (hasFiveMinuteStation) chartDefinitions.push(["Airport visibility (miles)", column("linked_visibility_miles"), value => formatNumber(value, 1), [0, 10], true]);
+  const blocks = chartDefinitions.map(([label, columnIndex, formatValue, yDomain, stepped]) => {
+    const chartHolder = element("div");
+    lineChart(chartHolder, { points: rows.map(row => ({ x: row[0], y: row[columnIndex] })), formatValue, formatX: timeLabel, yDomain, stepped, color: "var(--series)" });
+    return element("div", {}, [element("div", { class: "small-chart-label" }, [element("span", { text: label }), element("span", { class: "mono", text: `${rows.length} frames` })]), chartHolder]);
+  });
+  container.replaceChildren(...blocks);
+}
+
+/* ------------------------------------------------------------ classify an image */
+/* The pavement model (model/study_all_frames.py: a frozen ConvNeXt-Tiny and a logistic regression on the lower
+   part of the frame, trained on every labeled image, day and night) runs in the visitor's browser with
+   onnxruntime-web, so a dropped image is never uploaded. pavement_backbone.onnx and pavement_heads.json come
+   from model/export_browser_model.py; each live I-80 camera's latest frame and the sun's elevation there from
+   model/dashboard_baselines.py (classify_baselines.json). A head may take the sun as well (headInput), and
+   a model may have a separate night head. The model loads with the page (preloadClassifier). */
+const CLASSIFIER_RUNTIME_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.min.js";
+const CLASSIFIER_RUNTIME_FILES = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/";
+const CLASSIFIER_BACKBONE_URL = "pavement_backbone.onnx";
+const CLASSIFIER_HEADS_URL = "pavement_heads.json";
+const CLASSIFY_BASELINES_URL = "classify_baselines.json";
+const CLASSIFIER_CLASS_NAMES = { dry: "Dry", wet: "Wet", snow: "Snow", compacted_snow: "Compacted snow", slush: "Slush",
+  ice: "Ice", drifted_snow: "Drifted snow" };
+/* prepare_pairs.load_working: every frame is first resized to 640 x 360; the model reads its lower region. */
+const CLASSIFIER_WORKING_SIZE = [640, 360];
+const CLASSIFIER_LOWER_REGION = [0.45, 0.92, 0, 1];   // top, bottom, left, right fractions
+/* live_predictions.py: below this sun elevation a frame is dark (the night head, when there is one); with no
+   elevation (an upload), the crop's mean brightness decides, and stands in for the sun (UNKNOWN_SUN). */
+const NIGHT_SUN_DEGREES = 5;
+const DARK_BRIGHTNESS = 60;
+const UNKNOWN_SUN = { day: 30, night: -20 };
+const CURRENT_READING_MODELS = ["frame_only", "night"];   // a reading from an older model is worked out again here
+
+function loadClassifierSession() {
+  if (!state.classifierRequest) {
+    state.classifierRequest = Promise.all([
+      new Promise((resolve, reject) => {
+        const script = element("script", { src: CLASSIFIER_RUNTIME_URL });
+        script.onload = resolve;
+        script.onerror = () => reject(new Error("the model runtime could not be downloaded"));
+        document.head.append(script);
+      }),
+      // not versioned(): the model rarely changes, so let the browser cache it
+      ...[CLASSIFIER_BACKBONE_URL, CLASSIFIER_HEADS_URL].map(url => fetch(url).then(response => {
+        if (response.status === 404) throw new Error("the pavement model is not published yet");
+        if (!response.ok) throw new Error(`the model could not be downloaded (${response.status})`);
+        return url.endsWith(".json") ? response.json() : response.arrayBuffer();
+      })),
+    ]).then(async ([, backbone, heads]) => {
+      ort.env.wasm.wasmPaths = CLASSIFIER_RUNTIME_FILES;
+      const loaded = { session: await ort.InferenceSession.create(backbone, { executionProviders: ["wasm"] }), heads };
+      state.classifierReady = true;
+      return loaded;
+    });
+    state.classifierRequest.catch(() => { state.classifierRequest = null; });  // the next image tries again
+  }
+  return state.classifierRequest;
+}
+async function loadClassifyBaselines() {
+  try {
+    const response = await fetch(versioned(CLASSIFY_BASELINES_URL));
+    const payload = response.ok ? await response.json() : { cameras: [] };
+    state.classifyBaselines = new Map(payload.cameras.map(entry => [entry.camera_view_id, entry]));
+  } catch (error) {
+    state.classifyBaselines = new Map();   // unreadable: every camera says no frame is ready
+  }
+}
+function classifyBaseline(cameraId) { return state.classifyBaselines ? state.classifyBaselines.get(cameraId) : undefined; }
+async function fetchBitmap(fileName) {
+  const response = await fetch(versioned(fileName));
+  if (!response.ok) throw new Error(`${fileName} could not be downloaded (${response.status})`);
+  return createImageBitmap(await response.blob());
+}
+/* The image at working size, then the crop box cut out of it (both as canvases). */
+function workingCanvas(image) {
+  const [width, height] = CLASSIFIER_WORKING_SIZE;
+  const canvas = element("canvas", { width, height });
+  const context = canvas.getContext("2d");
+  if (image.width === width && image.height === height) {
+    context.drawImage(image, 0, 0);
+  } else {
+    const pixels = resizedPixels(image, 0, 0, image.width, image.height, width, height);
+    context.putImageData(new ImageData(Uint8ClampedArray.from(pixels), width, height), 0, 0);
+  }
+  return canvas;
+}
+function cropBox(box) {
+  const [width, height] = CLASSIFIER_WORKING_SIZE;
+  const [top, bottom, left, right] = box;
+  return { x: Math.round(left * width), y: Math.round(top * height),
+    width: Math.round((right - left) * width), height: Math.round((bottom - top) * height) };
+}
+/* cv2.resize(..., INTER_AREA), as training resized every crop, as separable per-axis weights.
+   Shrinking both ways: output pixel i averages input [i * scale, (i + 1) * scale), partial pixels
+   weighted by their overlap. Otherwise OpenCV interpolates between two neighbors, with INTER_AREA's
+   own weights (sharper than bilinear). */
+function areaWeights(inputSize, outputSize, shrinking) {
+  const scale = inputSize / outputSize, weights = [];
+  for (let i = 0; i < outputSize; i++) {
+    if (shrinking) {
+      const start = i * scale, end = Math.min(inputSize, start + scale), taps = [];
+      for (let source = Math.floor(start); source < Math.ceil(end); source++) {
+        taps.push([source, (Math.min(end, source + 1) - Math.max(start, source)) / scale]);
+      }
+      weights.push(taps);
+    } else {
+      const source = Math.floor(i * scale);
+      let fraction = (i + 1) - (source + 1) * (outputSize / inputSize);
+      fraction = fraction <= 0 ? 0 : fraction - Math.floor(fraction);
+      weights.push([[Math.min(source, inputSize - 1), 1 - fraction], [Math.min(source + 1, inputSize - 1), fraction]]);
+    }
+  }
+  return weights;
+}
+/* RGBA pixels of source's (x, y, sourceWidth, sourceHeight) region resized to width x height. */
+function resizedPixels(source, x, y, sourceWidth, sourceHeight, width, height) {
+  const canvas = element("canvas", { width: sourceWidth, height: sourceHeight });
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  context.drawImage(source, x, y, sourceWidth, sourceHeight, 0, 0, sourceWidth, sourceHeight);
+  const pixels = context.getImageData(0, 0, sourceWidth, sourceHeight).data;
+  const shrinking = width <= sourceWidth && height <= sourceHeight;
+  const columns = areaWeights(sourceWidth, width, shrinking), rows = areaWeights(sourceHeight, height, shrinking);
+  const across = new Float32Array(sourceHeight * width * 3);
+  for (let row = 0; row < sourceHeight; row++) {
+    for (let column = 0; column < width; column++) {
+      for (const [source, weight] of columns[column]) {
+        const from = (row * sourceWidth + source) * 4, to = (row * width + column) * 3;
+        across[to] += weight * pixels[from]; across[to + 1] += weight * pixels[from + 1]; across[to + 2] += weight * pixels[from + 2];
+      }
+    }
+  }
+  if (!shrinking) return interpolatedPixels(pixels, sourceWidth, sourceHeight, width, height, columns, rows);
+  const result = new Float32Array(width * height * 4);
+  for (let row = 0; row < height; row++) {
+    for (const [source, weight] of rows[row]) {
+      for (let column = 0; column < width; column++) {
+        const from = (source * width + column) * 3, to = (row * width + column) * 4;
+        result[to] += weight * across[from]; result[to + 1] += weight * across[from + 1]; result[to + 2] += weight * across[from + 2];
+      }
+    }
+  }
+  // Opaque: workingCanvas draws these pixels, and a canvas drops the color of transparent ones
+  // (every uploaded image larger than 640 x 360 became black, so the model always saw the same picture).
+  for (let alpha = 3; alpha < result.length; alpha += 4) result[alpha] = 255;
+  return result.map(value => Math.min(255, Math.max(0, Math.round(value))));   // training resized 8-bit pictures
+}
+/* OpenCV's two-neighbor resize of 8-bit pictures in its own fixed-point arithmetic (11-bit weights;
+   the vertical step drops low bits before rounding, as its vectorized code does), so the browser's pixels match training's exactly. */
+function interpolatedPixels(pixels, sourceWidth, sourceHeight, width, height, columns, rows) {
+  const fixed = taps => taps.map(([source, weight]) => [source, Math.round(weight * 2048)]);
+  const columnTaps = columns.map(fixed), rowTaps = rows.map(fixed);
+  const across = new Int32Array(sourceHeight * width * 3);
+  for (let row = 0; row < sourceHeight; row++) {
+    for (let column = 0; column < width; column++) {
+      const to = (row * width + column) * 3;
+      for (const [source, weight] of columnTaps[column]) {
+        const from = (row * sourceWidth + source) * 4;
+        across[to] += weight * pixels[from]; across[to + 1] += weight * pixels[from + 1]; across[to + 2] += weight * pixels[from + 2];
+      }
+    }
+  }
+  const result = new Uint8ClampedArray(width * height * 4);
+  for (let row = 0; row < height; row++) {
+    const [[row0, weight0], [row1, weight1]] = rowTaps[row];
+    for (let column = 0; column < width; column++) {
+      const to = (row * width + column) * 4;
+      for (let channel = 0; channel < 3; channel++) {
+        const upper = across[(row0 * width + column) * 3 + channel], lower = across[(row1 * width + column) * 3 + channel];
+        result[to + channel] = ((Math.floor((upper >> 4) * weight0 / 65536) + Math.floor((lower >> 4) * weight1 / 65536) + 2) >> 2);
+      }
+      result[to + 3] = 255;
+    }
+  }
+  return result;
+}
+/* train.Embedder: height 224, width in proportion (224 to 672), RGB, ImageNet normalization. */
+function backboneInput(working, box, heads) {
+  const crop = cropBox(box);
+  const height = heads.input_height;
+  const width = Math.min(heads.maximum_width, Math.max(height, Math.round(crop.width * height / crop.height)));
+  const pixels = resizedPixels(working, crop.x, crop.y, crop.width, crop.height, width, height);
+  const planeSize = width * height, data = new Float32Array(3 * planeSize);
+  for (let i = 0; i < planeSize; i++) {
+    for (let channel = 0; channel < 3; channel++) {
+      data[channel * planeSize + i] = (pixels[i * 4 + channel] / 255 - heads.mean[channel]) / heads.std[channel];
+    }
+  }
+  return new ort.Tensor("float32", data, [1, 3, height, width]);
+}
+async function backboneFeatures(session, input) {
+  const output = await session.run({ input });
+  return Float32Array.from(output.features.data);
+}
+function softmax(logits) {
+  const largest = Math.max(...logits);
+  const exponents = logits.map(value => Math.exp(value - largest));
+  const total = exponents.reduce((sum, value) => sum + value, 0);
+  return exponents.map(value => value / total);
+}
+/* The scikit-learn pipeline: StandardScaler, then multinomial logistic regression (predict_proba). */
+function headProbabilities(head, features) {
+  const standardized = features.map((value, index) => (value - head.mean[index]) / head.scale[index]);
+  return softmax(head.coefficients.map((row, classIndex) =>
+    row.reduce((sum, weight, index) => sum + weight * standardized[index], head.intercepts[classIndex])));
+}
+function showClassifierStatus(target, previews, message, isError = false) {
+  target.replaceChildren(...[previews,
+    element("p", { class: isError ? "classify-status is-error" : "classify-status", text: message })].filter(Boolean));
+}
+/* One picture with its caption. */
+function classifyFigure(source, label, note) {
+  const picture = element("div", { class: "classify-figure-picture" },
+    source instanceof HTMLElement ? source : element("img", { src: source, alt: label }));
+  return element("figure", { class: "classify-figure" }, [picture,
+    element("figcaption", {}, [element("strong", { text: label }), note ? element("span", { text: note }) : null])]);
+}
+function classifyPreviews(frameSource) {
+  return element("div", { class: "classify-previews" }, [classifyFigure(frameSource, "Your image")]);
+}
+/* Every condition with the model's probability, most likely first: [[class, probability], ...]. */
+function conditionBars(probabilities, compact = false) {
+  const rows = Object.entries(probabilities).sort((a, b) => b[1] - a[1]);
+  return element("div", { class: compact ? "classify-bars is-compact" : "classify-bars" }, rows.map(([name, probability], index) =>
+    element("div", { class: index === 0 ? "classify-bar-row is-best" : "classify-bar-row" }, [
+      element("span", { text: CLASSIFIER_CLASS_NAMES[name] || name }),
+      element("div", { class: "classify-bar-track" }, element("div", { class: "classify-bar-fill", style: `width:${(probability * 100).toFixed(1)}%` })),
+      element("span", { class: "number", text: `${(probability * 100).toFixed(compact ? 0 : 1)}%` }),
+    ])));
+}
+function showClassifierResult(target, previews, caption, head, probabilities) {
+  const best = probabilities.indexOf(Math.max(...probabilities));
+  target.replaceChildren(...[previews,
+    element("div", { class: "classify-verdict" }, [
+      element("span", { class: "eyebrow", text: "Road looks" }),
+      element("span", { class: "classify-class", text: CLASSIFIER_CLASS_NAMES[head.classes[best]] || head.classes[best] }),
+      element("span", { class: "classify-confidence number", text: `${Math.round(probabilities[best] * 100)}% confidence` }),
+    ]),
+    conditionBars(Object.fromEntries(head.classes.map((name, index) => [name, probabilities[index]]))),
+    element("p", { class: "panel-note", text: caption })].filter(Boolean));
+}
+/* live_predictions.head_input: the vector a head was trained on (the features, and maybe the sun). */
+function headInput(head, features, sunElevation) {
+  const night = sunElevation < NIGHT_SUN_DEGREES ? 1 : 0;
+  const sun = Math.min(60, Math.max(-20, sunElevation)) / 60;
+  if (head.inputs === "features+sun") return [...features, sun, night];
+  if (head.inputs === "features+night_features+sun") return [...features, ...features.map(value => value * night), sun];
+  return Array.from(features);
+}
+/* The crop's mean brightness (HSV value: the largest of red, green and blue), 0 to 255, as OpenCV gives it. */
+function cropBrightness(working, box) {
+  const crop = cropBox(box);
+  const pixels = working.getContext("2d").getImageData(crop.x, crop.y, crop.width, crop.height).data;
+  let total = 0;
+  for (let i = 0; i < pixels.length; i += 4) total += Math.max(pixels[i], pixels[i + 1], pixels[i + 2]);
+  return total / (pixels.length / 4);
+}
+/* Runs the model and draws its result into target. loadImage resolves to something drawImage accepts;
+   sunElevation is the sun's elevation when the frame was taken (degrees), or undefined for an upload.
+   Only the newest request may draw its result. */
+async function runClassifier({ target, previews = null, loadImage, caption, sunElevation }) {
+  const run = state.classifierRun = (state.classifierRun || 0) + 1;
+  showClassifierStatus(target, previews, state.classifierReady ? "Classifying…" : "Loading the model (about 55 MB, first time only)…");
+  try {
+    const [image, { session, heads }] = await Promise.all([loadImage(), loadClassifierSession()]);
+    if (run !== state.classifierRun) return;
+    showClassifierStatus(target, previews, "Classifying…");
+    const working = workingCanvas(image);
+    let sun = sunElevation;
+    if (typeof sun !== "number") sun = cropBrightness(working, CLASSIFIER_LOWER_REGION) >= DARK_BRIGHTNESS ? UNKNOWN_SUN.day : UNKNOWN_SUN.night;
+    const head = heads.heads[sun < NIGHT_SUN_DEGREES && heads.heads.night ? "night" : "frame_only"];
+    const features = await backboneFeatures(session, backboneInput(working, CLASSIFIER_LOWER_REGION, heads));
+    const probabilities = headProbabilities(head, headInput(head, features, sun));
+    if (run === state.classifierRun) showClassifierResult(target, previews, caption, head, probabilities);
+  } catch (error) {
+    if (run === state.classifierRun) showClassifierStatus(target, previews, `Could not classify this image: ${error.message || error}.`, true);
+  }
+}
+/* An uploaded image (classify page): no camera, so no sun elevation; its brightness says day or night. */
+function classifyImage(file) {
+  const target = document.getElementById("classify-result");
+  if (!file || !file.type.startsWith("image/")) { showClassifierStatus(target, null, "That file is not an image. Try a JPEG or PNG.", true); return; }
+  const preview = element("img", { src: URL.createObjectURL(file), alt: `Your image: ${file.name}` });
+  // createImageBitmap decodes off-screen, so it also finishes in a background tab.
+  runClassifier({ target, previews: classifyPreviews(preview), loadImage: () => createImageBitmap(file),
+    caption: file.name });
+}
+/* The condition the model rates most likely for a camera's latest frame, or "not_judged" (no reading yet). */
+function liveCondition(camera) {
+  const entry = classifyBaseline(camera.camera_view_id);
+  if (!entry || !entry.prediction || !CURRENT_READING_MODELS.includes(entry.prediction.model)) return "not_judged";
+  return Object.entries(entry.prediction.probabilities).sort((a, b) => b[1] - a[1])[0][0];
+}
+/* ------------------------------------------------------------ latest photos: filters */
+/* Four filters above the latest photos, combined with "and": the highway, the model's road reading and the nearest
+   airport's weather (dropdowns of checkboxes; ticked options in one dropdown combine with "or"), and an area drawn on the map. */
+const HIGHWAY_FILTERS = [["i80", "I-80"], ["interstate", "Other interstates"], ["us", "US highways"], ["state", "State highways"]];
+/* The 511 road names are "I-80", "US 77", "NE 2". */
+function highwayOf(camera) {
+  const road = camera.road_name || "";
+  if (road === "I-80") return "i80";
+  if (road.startsWith("I-")) return "interstate";
+  if (road.startsWith("US ")) return "us";
+  if (road.startsWith("NE ")) return "state";
+  return null;
+}
+const WEATHER_FILTERS = [["snowing", "Snowing"], ["freezing_rain", "Freezing rain or sleet"], ["raining", "Raining"],
+  ["fog", "Fog or low visibility"], ["freezing", "At or below freezing"]];
+const WEATHER_REPORT_MAXIMUM_HOURS = 2;      // an older airport report says nothing about now
+const LOW_VISIBILITY_MILES = 3;
+const WARM_FOR_WINTER_FAHRENHEIT = 40;      // a winter reading above this air temperature is worth a second look
+function freshReport(report) {
+  return Boolean(report && report.observed_at_utc) && Date.now() - parseUtc(report.observed_at_utc).getTime() <= WEATHER_REPORT_MAXIMUM_HOURS * 3600000;
+}
+function nearestAirport(camera) {
+  return camera.nearest_station_id && state.stationsById ? state.stationsById.get(camera.nearest_station_id) : null;
+}
+function airTemperature(camera) {
+  const station = nearestAirport(camera), temperature = station && station.latest_temperature;
+  return freshReport(temperature) && temperature.air_temperature_fahrenheit !== null ? temperature.air_temperature_fahrenheit : null;
+}
+/* The WEATHER_FILTERS that the camera's nearest airport reports now (none when its latest report is old). */
+function cameraWeather(camera) {
+  const found = new Set(), station = nearestAirport(camera), latest = station && station.latest;
+  if (freshReport(latest)) {
+    // METAR present-weather groups, without intensity, and without "in the vicinity" (VC) groups
+    const tokens = (latest.raw_present_weather_codes || "").split(/\s+/).filter(group => group && !group.includes("VC"))
+      .map(group => group.replace(/^[-+]/, "").match(/.{2}/g) || []);
+    const has = code => tokens.some(group => group.includes(code));
+    const freezingRain = tokens.some(group => group.includes("PL") || (group.includes("FZ") && (group.includes("RA") || group.includes("DZ"))));
+    if (["snow", "snow_grains"].includes(latest.precipitation_type) || has("SN") || has("SG")) found.add("snowing");
+    if (freezingRain) found.add("freezing_rain");
+    if (!freezingRain && (["rain", "drizzle"].includes(latest.precipitation_type) || has("RA") || has("DZ"))) found.add("raining");
+    if (has("FG") || has("BR") || (latest.visibility_miles !== null && latest.visibility_miles < LOW_VISIBILITY_MILES)) found.add("fog");
+  }
+  const air = airTemperature(camera);
+  if (air !== null && air <= 32) found.add("freezing");
+  return found;
+}
+/* The camera's picture and its airport tell different stories: a dry road while the airport reports snow or
+   freezing rain, or a winter reading on a warm day. Either the model is wrong (a frame worth labeling) or the
+   weather at the camera differs from the airport's. */
+function cameraAndAirportDisagree(camera) {
+  const reading = liveCondition(camera);
+  if (reading === "not_judged") return false;
+  const weather = cameraWeather(camera), air = airTemperature(camera);
+  return (reading === "dry" && (weather.has("snowing") || weather.has("freezing_rain")))
+    || (WINTER_CONDITIONS.includes(reading) && air !== null && air > WARM_FOR_WINTER_FAHRENHEIT);
+}
+function liveFilters() {
+  if (!state.liveFilters) state.liveFilters = { highway: new Set(), reading: new Set(), weather: new Set(), disagree: false };
+  return state.liveFilters;
+}
+/* Whether a camera passes every filter, leaving out the one named in skip (for that dropdown's counts). */
+function passesLiveFilters(camera, skip = null) {
+  const filters = liveFilters();
+  if (skip !== "highway" && filters.highway.size && !filters.highway.has(highwayOf(camera))) return false;
+  if (skip !== "reading" && filters.reading.size && !filters.reading.has(liveCondition(camera))) return false;
+  if (skip !== "weather" && filters.weather.size && ![...cameraWeather(camera)].some(name => filters.weather.has(name))) return false;
+  if (skip !== "disagree" && filters.disagree && !cameraAndAirportDisagree(camera)) return false;
+  if (skip !== "area" && state.mapArea && !cameraInArea(camera, state.mapArea)) return false;
+  return true;
+}
+/* A dropdown of checkboxes: options are [value, text, count]; the button names what is ticked. */
+function filterDropdown(key, label, options, isTicked, toggle, extra = []) {
+  const ticked = options.filter(([value]) => isTicked(value)).map(([, text]) => text);
+  const active = ticked.length > 0 || extra.some(item => item.active);
+  const summaryText = ticked.length === 1 && !extra.some(item => item.active) ? `${label}: ${ticked[0]}`
+    : active ? `${label}: ${ticked.length + extra.filter(item => item.active).length} picked` : label;
+  const dropdown = element("details", { class: active ? "filter-dropdown is-active" : "filter-dropdown", "data-filter": key });
+  if (state.openLiveFilter === key) dropdown.open = true;
+  dropdown.addEventListener("toggle", () => {
+    if (dropdown.open) {
+      state.openLiveFilter = key;
+      document.querySelectorAll(".filter-dropdown[open]").forEach(other => { if (other !== dropdown) other.open = false; });
+    } else if (state.openLiveFilter === key) state.openLiveFilter = null;
+  });
+  const checkbox = (text, count, checked, onChange) => {
+    const input = element("input", { type: "checkbox" });
+    input.checked = checked;
+    input.addEventListener("change", onChange);
+    return element("label", { class: "filter-option" }, [input, element("span", { text }), element("span", { class: "filter-count number", text: formatNumber(count) })]);
+  };
+  const menu = element("div", { class: "filter-menu" }, [
+    ...options.map(([value, text, count]) => checkbox(text, count, isTicked(value), () => toggle(value))),
+    ...extra.map(item => [element("hr", { class: "filter-rule" }), checkbox(item.text, item.count, item.active, item.toggle)]).flat(),
+  ]);
+  dropdown.append(element("summary", { class: "filter-button" }, [element("span", { text: summaryText })]), menu);
+  return dropdown;
+}
+function renderLiveFilters(cameras) {
+  const filters = liveFilters(), holder = document.getElementById("live-filters");
+  const countWhere = (skip, test) => cameras.filter(camera => passesLiveFilters(camera, skip) && test(camera)).length;
+  const toggleIn = set => value => { set.has(value) ? set.delete(value) : set.add(value); renderLiveCameras(); };
+  const readings = [...Object.keys(CLASSIFIER_CLASS_NAMES), "not_judged"]
+    .filter(name => filters.reading.has(name) || cameras.some(camera => liveCondition(camera) === name))
+    .map(name => [name, name === "not_judged" ? "No reading yet" : CLASSIFIER_CLASS_NAMES[name], countWhere("reading", camera => liveCondition(camera) === name)]);
+  const highways = HIGHWAY_FILTERS.map(([name, text]) => [name, text, countWhere("highway", camera => highwayOf(camera) === name)])
+    .filter(([name, , count]) => count || filters.highway.has(name));
+  const weather = WEATHER_FILTERS.map(([name, text]) => [name, text, countWhere("weather", camera => cameraWeather(camera).has(name))]);
+  const disagree = { text: "Camera and airport disagree", active: filters.disagree, count: countWhere("disagree", cameraAndAirportDisagree),
+    toggle: () => { filters.disagree = !filters.disagree; renderLiveCameras(); } };
+  const parts = [
+    filterDropdown("highway", "Highway", highways, value => filters.highway.has(value), toggleIn(filters.highway)),
+    filterDropdown("reading", "Road reading", readings, value => filters.reading.has(value), toggleIn(filters.reading)),
+    filterDropdown("weather", "Weather", weather, value => filters.weather.has(value), toggleIn(filters.weather), [disagree]),
+  ];
+  if (state.mapArea) {
+    const inArea = cameras.filter(camera => cameraInArea(camera, state.mapArea)).length;
+    const chip = element("button", { class: "filter-button is-active", type: "button", title: "Show cameras anywhere on the map",
+      "aria-label": `Clear the map area (${inArea} cameras)` }, [element("span", { text: `Map area: ${formatNumber(inArea)} cameras` }), element("span", { class: "filter-clear", "aria-hidden": "true", text: "×" })]);
+    chip.addEventListener("click", () => setMapArea(null));
+    parts.push(chip);
+  } else {
+    parts.push(element("span", { class: "filter-hint", text: "Select area on the map (or Shift-drag) to show one part of the state." }));
+  }
+  const anyActive = filters.highway.size || filters.reading.size || filters.weather.size || filters.disagree || state.mapArea;
+  const shown = cameras.filter(camera => passesLiveFilters(camera)).length;
+  const status = element("div", { class: "filter-status" }, [element("span", { text: `${formatNumber(shown)} of ${formatNumber(cameras.length)} cameras` })]);
+  if (anyActive) {
+    const clear = element("button", { class: "link-button", type: "button", text: "Clear all" });
+    clear.addEventListener("click", () => {
+      filters.highway.clear(); filters.reading.clear(); filters.weather.clear(); filters.disagree = false; state.openLiveFilter = null;
+      setMapArea(null);
+    });
+    status.append(clear);
+  }
+  holder.replaceChildren(element("div", { class: "filter-bar" }, parts), status);
+}
+/* An area of the map ({x0, y0, x1, y1} in map units), or null for the whole map. Kept as a place, not a list of
+   cameras, so a camera added later inside it counts too. */
+function cameraInArea(camera, area) {
+  if (camera.latitude === null || camera.longitude === null) return false;
+  const x = mapX(camera.longitude), y = mapY(camera.latitude);
+  return x >= area.x0 && x <= area.x1 && y >= area.y0 && y <= area.y1;
+}
+function setMapArea(area) {
+  state.mapArea = area || null;
+  applyMapArea();
+  setMapSelecting(Boolean(state.mapSelecting));   // the button's name: Select area or New area
+  renderLiveCameras();
+}
+function applyMapArea() {
+  const svg = document.querySelector("#map-canvas svg"), area = state.mapArea;
+  if (!svg) return;
+  svg.classList.toggle("has-area", Boolean(area));
+  for (const site of cameraSites().values()) {
+    const dot = svg.querySelector(`.camera-dot[data-site="${CSS.escape(site.key)}"]`);
+    const outside = Boolean(area) && !site.views.some(camera => cameraInArea(camera, area));
+    if (dot) dot.closest(".camera-site").classList.toggle("is-outside-area", outside);
+  }
+  svg.querySelector(".map-area-shown")?.remove();   // the chosen area stays drawn, under the marks
+  if (area) svg.insertBefore(svgElement("rect", { class: "map-area-shown", x: area.x0, y: area.y0, width: area.x1 - area.x0, height: area.y1 - area.y0 }),
+    svg.querySelector(".map-mark"));
+  const clear = document.getElementById("map-area-clear");
+  if (clear) {
+    const count = area ? state.summary.cameras.filter(camera => !camera.is_silent && cameraInArea(camera, area)).length : 0;
+    clear.hidden = !area;
+    clear.replaceChildren(`${formatNumber(count)} camera${count === 1 ? "" : "s"} in area`, element("span", { class: "filter-clear", "aria-hidden": "true", text: "×" }));
+    clear.setAttribute("aria-label", `Clear the map area (${count} cameras)`);
+  }
+}
+function showAreaHint(text) {
+  const hint = document.getElementById("map-area-hint");
+  if (!hint) return;
+  hint.textContent = text || "";
+  hint.hidden = !text;
+}
+function setMapSelecting(on) {
+  state.mapSelecting = on;
+  if (!on && state.cancelAreaDrag) state.cancelAreaDrag();
+  const button = document.getElementById("map-select-area");
+  if (button) {
+    button.setAttribute("aria-pressed", String(on));
+    button.textContent = on ? "Cancel" : state.mapArea ? "New area" : "Select area";
+  }
+  const svg = document.querySelector("#map-canvas svg");
+  if (svg) svg.classList.toggle("is-selecting", on);
+  if (on) { closeMapChooser(); hideTooltip(); }
+  showAreaHint(on ? "Drag a box around the cameras you want (Esc or Cancel to stop)." : null);
+}
+
+/* Every camera's latest photo under the map; a click opens the camera in the sidebar. */
+function renderLiveCameras() {
+  // Silent cameras (no new frame in 60 minutes) are left out: their "latest" frame can be days old.
+  const cameras = state.summary.cameras.filter(camera => camera.latest_captured_at_utc && !camera.is_silent)
+    .sort((a, b) => a.longitude - b.longitude);
+  renderLiveFilters(cameras);
+  const shown = cameras.filter(camera => passesLiveFilters(camera));
+  const tiles = document.getElementById("classify-camera-tiles");
+  tiles.replaceChildren(...shown.map(camera => {
+    const image = element("div", { class: "tile-image" });
+    applyThumbnail(image, camera);
+    const entry = classifyBaseline(camera.camera_view_id);
+    const reading = liveCondition(camera);   // the model's reading as the badge
+    const badge = reading === "not_judged" ? element("span", { class: "badge badge-muted", text: "No reading yet" })
+      : element("span", { class: "badge", text: CLASSIFIER_CLASS_NAMES[reading] });
+    const tile = element("button", { class: camera.camera_view_id === state.selectedCameraId ? "tile is-selected" : "tile", type: "button",
+      "data-camera": camera.camera_view_id, "aria-label": `Show ${camera.camera_name} on the map` }, [image,
+      element("div", { class: "tile-body" }, [
+        element("div", { class: "tile-name", text: camera.camera_name }),
+        element("div", { class: "tile-meta" }, [badge, formatAge(camera.latest_captured_at_utc)]),
+        reading !== "not_judged" ? conditionBars(entry.prediction.probabilities, true) : null,
+      ])]);
+    tile.addEventListener("click", () => selectCamera(camera.camera_view_id));
+    return tile;
+  }));
+  if (!cameras.length) tiles.replaceChildren(element("div", { class: "empty", text: "No camera has sent a frame in the last hour." }));
+  else if (!shown.length) tiles.replaceChildren(element("div", { class: "empty", text: "No camera matches these filters." }));
+  limitWithShowMore(tiles, tiles, { initialCount: 12, stepCount: 24, noun: "cameras" });
+}
+/* The classify page starts downloading the model as soon as it opens, so it is ready by the time an image is dropped. */
+function preloadClassifier() {
+  const status = document.querySelector("#classify-result .classify-status");
+  const say = text => { if (status && status.isConnected) status.textContent = text; };
+  say("Loading the model (about 55 MB, first time only)…");
+  loadClassifierSession().then(() => say("The model is ready. Drop an image to see its reading."),
+    error => say(`The model could not be loaded: ${error.message || error}. It will try again when you drop an image.`));
+}
+function bindClassifier() {
+  const dropZone = document.getElementById("classify-drop"), fileInput = document.getElementById("classify-input");
+  fileInput.addEventListener("change", () => { classifyImage(fileInput.files[0]); fileInput.value = ""; });
+  for (const name of ["dragenter", "dragover"]) dropZone.addEventListener(name, event => { event.preventDefault(); dropZone.classList.add("is-dragging"); });
+  for (const name of ["dragleave", "drop"]) dropZone.addEventListener(name, () => dropZone.classList.remove("is-dragging"));
+  dropZone.addEventListener("drop", event => { event.preventDefault(); classifyImage(event.dataTransfer.files[0]); });
+}
+
+/* ------------------------------------------------------------ wiring */
+function initialCameraId() {
+  const fromHash = location.hash.slice(1);
+  if (fromHash && cameraById(fromHash)) return fromHash;
+  const interstateCameras = state.summary.cameras.filter(camera => camera.is_on_interstate_80 && camera.frame_count > 0 && camera.nearest_station_id);
+  const pool = interstateCameras.length ? interstateCameras : state.summary.cameras;
+  return pool.sort((a, b) => b.frame_count - a.frame_count || a.longitude - b.longitude)[Math.floor(pool.length / 2)].camera_view_id;
+}
+
+/* Offer a reload when a newer export has been written (version.json changes). */
+const VERSION_CHECK_MILLISECONDS = 120000;
+function showUpdateBar() { document.getElementById("update-bar").hidden = false; }
+async function checkForNewData() {
+  try {
+    const response = await fetch(`version.json?v=${Date.now()}`);
+    if (!response.ok) return;
+    const version = await response.json();
+    if (state.summary && version.generated_at_utc !== state.summary.generated_at_utc) showUpdateBar();
+  } catch (error) { /* offline or not published yet: try again later */ }
+}
+
+async function start() {
+  if (PAGE === "classify") { bindClassifier(); preloadClassifier(); return; }   // an upload needs no data bundle
+  document.getElementById("update-bar-button").addEventListener("click", () => location.reload());
+  setInterval(checkForNewData, VERSION_CHECK_MILLISECONDS);
+  if (PAGE === "map") {
+    bindMapZoomButtons();
+    window.addEventListener("hashchange", () => { const cameraId = location.hash.slice(1); if (cameraById(cameraId)) selectCamera(cameraId); });
+    setUpMapLegend();
+  }
+  try {
+    const response = await fetch(`summary.json?v=${Date.now()}`);
+    if (!response.ok) throw new Error(`summary.json: ${response.status}`);
+    state.summary = await response.json();
+  } catch (error) {
+    document.getElementById("updated-label").textContent = `The data could not be loaded (${error.message}). Reload the page to try again.`;
+    return;
+  }
+  renderStatus();
+  document.getElementById("footer").textContent = "University of Nebraska–Lincoln senior design. Camera frames from Nebraska 511; weather from the Iowa Environmental Mesonet.";
+  if (PAGE === "overview") { renderOverviewFigures(); return; }
+  renderMap();
+  renderLiveCameras();
+  loadClassifyBaselines().then(() => {
+    renderLiveCameras();
+    if (state.selectedCameraId) renderCameraDetail(cameraById(state.selectedCameraId));
+  });
+  // A camera in the address opens in the sidebar. The default camera is not written into the address, or every
+  // reload (including the newer-data Reload button) would find a camera there.
+  selectCamera(initialCameraId(), false, false);
+}
+start();
+</script>

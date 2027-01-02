@@ -1,0 +1,1490 @@
+<!doctype html>
+<html lang="en" data-page="label">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Label road conditions · Nebraska Camera Weather</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --ground: #f2f5f1;
+  --surface: #ffffff;
+  --surface-sunken: #e8ede7;
+  --ink: #16211b;
+  --muted: #56645b;
+  --faint: #8a968e;
+  --line: #d8e0da;
+  --accent: #1d6a45;          /* highway guide-sign green */
+  --accent-soft: #dcebe2;
+  --on-accent: #ffffff;
+  --series: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-muted: #b9c3bc;
+  --road-interstate: #7e8b83;
+  --road-us: #b3bdb6;
+  --county-line: #bcc6bf;
+  --good: #2f8a57;
+  --warning: #b7791f;      /* amber LED message-sign text */
+  --critical: #c2413b;
+  --shadow: 0 1px 2px rgba(22, 33, 27, .06), 0 4px 16px rgba(22, 33, 27, .05);
+  --display: "Overpass", "Highway Gothic", "Arial Narrow", system-ui, sans-serif;
+  --mono: "Overpass Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ground: #0f1512; --surface: #171f1a; --surface-sunken: #111814; --ink: #e9efeb; --muted: #a2afa7;
+    --faint: #6f7c74; --line: #28332c; --accent: #3fa874; --accent-soft: #1d3326; --on-accent: #07120c;
+    --series: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-muted: #3d4943; --road-interstate: #7c8a81; --road-us: #45514a; --county-line: #2e3a33;
+    --good: #45b075; --warning: #d49a3a; --critical: #e0635d; --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #0f1512; --surface: #171f1a; --surface-sunken: #111814; --ink: #e9efeb; --muted: #a2afa7;
+  --faint: #6f7c74; --line: #28332c; --accent: #3fa874; --accent-soft: #1d3326; --on-accent: #07120c;
+  --series: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-muted: #3d4943; --road-interstate: #7c8a81; --road-us: #45514a; --county-line: #2e3a33;
+  --good: #45b075; --warning: #d49a3a; --critical: #e0635d; --shadow: none;
+}
+* { box-sizing: border-box; }
+body { background: var(--ground); color: var(--ink); font: 15px/1.5 var(--display); margin: 0; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--series); outline-offset: 2px; }
+.number, .mono, td.number { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: 20px; }
+
+/* top bar */
+.top-bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--accent); color: var(--on-accent); }
+.top-bar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding-block: 10px; }
+.brand { font-weight: 800; font-size: 18px; letter-spacing: .01em; display: flex; align-items: center; gap: 10px; }
+.brand-mark { width: 26px; height: 26px; border: 2px solid currentColor; border-radius: 5px; display: grid; place-items: center; font-size: 12px; }
+.top-nav { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-left: auto; }
+.top-nav a { color: var(--on-accent); text-decoration: none; font-weight: 600; font-size: 14px; opacity: .88; }
+.top-nav a:hover { opacity: 1; text-decoration: underline; }
+.top-nav a[aria-current="page"] { opacity: 1; box-shadow: inset 0 -2px 0 currentColor; }
+a.brand { color: inherit; text-decoration: none; }
+.top-bar .labeler:empty { display: none; }
+
+/* status strip */
+.status-strip { background: var(--surface); border-bottom: 1px solid var(--line); }
+.status-strip .wrap { padding-block: 8px; }
+.updated { font-size: 13px; color: var(--muted); }
+.updated.is-stale { color: var(--ink); font-weight: 600; }
+.updated.is-stale::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--warning); margin-right: 8px; vertical-align: 1px; }
+
+main { display: grid; gap: 44px; padding-block: 28px 64px; }
+section { scroll-margin-top: 80px; display: grid; gap: 16px; }
+h2 { font-size: 24px; font-weight: 800; margin: 0; text-wrap: balance; }
+h3 { font-size: 15px; font-weight: 700; margin: 0; }
+.section-lede { color: var(--muted); margin: -8px 0 0; max-width: 72ch; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; box-shadow: var(--shadow); min-width: 0; }
+.panel-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
+.panel-note { font-size: 13px; color: var(--muted); }
+
+/* figures */
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.figure { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.figure-value { font-family: var(--mono); font-size: 26px; font-weight: 600; line-height: 1.2; }
+.figure-label { font-size: 13px; color: var(--muted); }
+
+/* charts */
+.chart { width: 100%; height: auto; display: block; overflow: visible; }
+.chart text { fill: var(--muted); font: 11px var(--mono); }
+.chart .axis-line { stroke: var(--line); }
+.chart .grid-line { stroke: var(--line); stroke-dasharray: 2 3; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); margin-top: 6px; }
+.legend-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.tooltip { position: fixed; z-index: 50; pointer-events: none; background: var(--ink); color: var(--ground); font: 12px/1.4 var(--mono); padding: 6px 8px; border-radius: 6px; max-width: 280px; }
+.empty { color: var(--faint); font-size: 14px; padding: 18px 0; }
+
+/* map + detail */
+.map-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .map-layout { grid-template-columns: 1fr; } }
+.map svg { width: 100%; height: auto; display: block; }
+.map-frame { position: relative; }
+.map svg { touch-action: pan-y; user-select: none; }
+.map svg.is-zoomed { cursor: grab; touch-action: none; }
+.map svg.is-dragging { cursor: grabbing; }
+.map .state-shape { vector-effect: non-scaling-stroke; }
+.map-zoom { position: absolute; top: 8px; right: 8px; display: grid; gap: 4px; }
+.map-zoom-button { width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--faint); background: var(--surface); color: var(--ink);
+  font: 600 18px/1 inherit; cursor: pointer; box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.map-zoom-button:hover:not(:disabled), .map-zoom-button:focus-visible { background: var(--surface-sunken); }
+.map-zoom-button:disabled { opacity: .4; cursor: default; }
+.map-zoom-button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.map svg.is-selecting { cursor: crosshair; touch-action: none; }
+.map-area-tools { position: absolute; left: 8px; bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: calc(100% - 60px); }
+.map-area-button, .map-area-clear { font: inherit; font-size: 13px; font-weight: 700; height: 32px; padding: 0 12px; border-radius: 6px;
+  border: 1px solid var(--faint); background: var(--surface); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.map-area-button:hover, .map-area-clear:hover { background: var(--surface-sunken); }
+.map-area-button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.map-area-clear { border-color: var(--accent); }
+.map-area-hint { font-size: 13px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+@media (max-width: 640px) { .map-area-tools { position: static; margin-top: 8px; max-width: none; } }   /* phones: below the map, not over it */
+.map .map-area-shown { fill: var(--accent-soft); fill-opacity: .35; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.map .map-area-box { fill: var(--accent-soft); fill-opacity: .5; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.map .camera-site.is-outside-area { opacity: .25; }
+.map .state-shape { fill: var(--surface-sunken); stroke: var(--faint); stroke-width: 1.2; }
+.map .road { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.map .county-lines { fill: none; stroke: var(--county-line); stroke-width: 0.8; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.map .road.is-us { stroke: var(--road-us); stroke-width: 1.3; }
+.map .road.is-interstate { stroke: var(--road-interstate); stroke-width: 2.6; }
+.map .camera-dot { cursor: pointer; fill: var(--series); stroke: var(--surface); stroke-width: 1; }
+.map .camera-dot.is-silent { fill: var(--warning); }
+.map .camera-dot.is-hollow { fill: var(--surface); stroke: var(--series); stroke-width: 2; }
+.map .camera-dot.is-hollow.is-silent { stroke: var(--warning); }
+.map .camera-dot:hover, .map .camera-dot.is-selected { stroke: var(--ink); stroke-width: 2; }
+.map .camera-site { cursor: pointer; }
+.map .camera-site:hover .camera-dot, .map .camera-site:focus-visible .camera-dot { stroke: var(--ink); stroke-width: 2; }
+.map .site-count { font: 700 7.5px var(--mono); fill: var(--surface); pointer-events: none; }
+.map .camera-dot.is-hollow + .site-count { fill: var(--series); }
+.map .camera-dot.is-hollow.is-silent + .site-count { fill: var(--warning); }
+.map svg { cursor: default; }
+.map-chooser { position: absolute; z-index: 5; display: grid; min-width: 220px; max-width: 300px; padding: 4px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / .18);
+  max-height: 320px; overflow-y: auto; }
+.map-chooser button { font: inherit; display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 6px;
+  background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.map-chooser button:hover, .map-chooser button:focus-visible { background: var(--surface-sunken); outline: none; }
+.map-chooser-item > span:last-child { display: grid; font-size: 13px; line-height: 1.3; }
+.map-chooser-kind { font-size: 11px; color: var(--muted); }
+.map-chooser-icon { flex: none; width: 12px; height: 12px; }
+.map-chooser-item.is-camera .map-chooser-icon { border-radius: 50%; background: var(--series); }
+.map-chooser-item.is-airport .map-chooser-icon { width: 9px; height: 9px; margin: 0 1.5px; border: 1.5px solid var(--ink); transform: rotate(45deg); }
+.map-chooser-item.is-road-weather .map-chooser-icon { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 10px solid var(--series-3); }
+.map-chooser-item.is-sign .map-chooser-icon { height: 9px; border-radius: 2px; background: #1c211e; border: 1.5px solid var(--warning); }
+.map-chooser-zoom { margin-top: 2px; border-top: 1px solid var(--line) !important; border-radius: 0 0 6px 6px !important; font-size: 13px; font-weight: 600; color: var(--accent) !important; }
+.detail-views { margin: 6px 0 2px; }
+.detail-views .chip { font-size: 12px; padding: 4px 10px; }
+.detail-views .chip.is-silent:not([aria-pressed="true"]) { color: var(--warning); }
+.map .station-mark { fill: var(--surface); stroke: var(--ink); stroke-width: 1.4; opacity: .8; }
+.legend-diamond { display: inline-block; width: 9px; height: 9px; border: 1.5px solid var(--ink); transform: rotate(45deg); margin-right: 8px; vertical-align: 0; }
+.map .road-weather-mark { fill: var(--series-3); stroke: var(--ink); stroke-width: 1; }
+.map .road-weather-mark.is-quiet { fill: var(--surface); stroke: var(--series-3); stroke-width: 1.8; }
+.legend-triangle { display: inline-block; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 10px solid var(--series-3); margin-right: 6px; vertical-align: -1px; }
+.map .sign-mark { cursor: pointer; }
+.map .sign-mark rect { fill: var(--surface); stroke: var(--faint); stroke-width: 1.4; }
+.map .sign-mark.is-lit rect { fill: #1c211e; stroke: var(--warning); stroke-width: 1.2; }
+.map .sign-mark .sign-text { stroke: var(--warning); stroke-width: 1.3; stroke-linecap: round; }
+.map .sign-mark:hover rect, .map .sign-mark.is-selected rect { stroke: var(--ink); stroke-width: 2; }
+.legend-sign { display: inline-block; width: 13px; height: 9px; border: 1.5px solid var(--faint); border-radius: 2px; background: var(--surface); margin-right: 6px; vertical-align: -1px; }
+.legend-sign.is-lit { background: #1c211e; border-color: var(--warning); }
+.sign-board { background: #1c211e; color: #ffb547; font: 700 15px/1.35 var(--mono, ui-monospace, monospace); letter-spacing: .06em; text-transform: uppercase; text-align: center; padding: 14px 10px; border-radius: 6px; border: 3px solid #3a423d; }
+.sign-board.is-blank { color: #59625c; font-weight: 600; text-transform: none; letter-spacing: 0; }
+.sign-picture { display: block; max-width: 100%; margin: 0 auto; border-radius: 6px; background: #1c211e; }
+.sign-history { list-style: none; padding: 0; margin: 4px 0 10px; font-size: 13px; }
+.sign-history li { display: grid; grid-template-columns: max-content 1fr; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.map-legend { display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: 13px; color: var(--muted); }
+.map-legend [data-legend] { cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+.map-legend [data-legend]:hover, .map-legend [data-legend]:focus-visible, .map-legend [data-legend].is-pinned { background: var(--surface-sunken); color: var(--ink); outline: none; }
+.map-legend [data-legend].is-pinned { box-shadow: inset 0 0 0 1px var(--ink); }
+.map [data-categories] { transition: opacity .15s; }
+.map svg.is-highlighting [data-categories] { opacity: .08; pointer-events: none; }
+.map svg.is-highlighting [data-categories].is-highlighted { opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .map [data-categories] { transition: none; } }
+.update-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 16px; background: var(--ink); color: var(--ground); font-size: 14px; }
+.update-bar-button { font: inherit; font-weight: 700; padding: 4px 12px; border-radius: 6px; border: 0; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+.legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.detail { position: sticky; top: 130px; }
+.detail-image { aspect-ratio: 16 / 9; width: 100%; border-radius: 6px; background-color: var(--surface-sunken); background-repeat: no-repeat; }
+.detail-title { font-size: 19px; font-weight: 800; margin: 12px 0 2px; }
+.detail-meta { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 2px 14px; }
+dl.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 12px 0 0; font-size: 14px; }
+dl.facts dt { color: var(--muted); }
+dl.facts dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.small-charts { display: grid; gap: 10px; margin-top: 14px; }
+.small-chart-label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.tile { text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0; overflow: hidden; cursor: pointer; display: grid; }
+.tile:hover { border-color: var(--accent); }
+.tile-image { aspect-ratio: 16 / 9; width: 100%; background-color: var(--surface-sunken); background-repeat: no-repeat; }
+.tile-body { padding: 8px 10px 10px; display: grid; gap: 2px; }
+.tile-name { font-size: 13px; font-weight: 700; line-height: 1.3; }
+.tile-meta { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 1px 6px; border-radius: 4px; margin-right: 4px; }
+.badge-interstate { background: #1e4f9c; color: #fff; }
+.badge-warning { background: var(--warning); color: #fff; }
+.badge-muted { background: var(--surface-sunken); color: var(--muted); }
+.more-row { display: flex; justify-content: center; margin-top: 12px; }
+.button { font: inherit; font-weight: 700; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); cursor: pointer; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); font-weight: 700; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.number { text-align: right; white-space: nowrap; }
+th[title] { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+
+footer { color: var(--faint); font-size: 13px; padding-block: 0 40px; }
+.label-filters { margin: 18px 0 12px; }
+.label-tile { cursor: default; }
+.label-tile:hover { border-color: var(--line); }
+.badge-label { background: var(--accent-soft); color: var(--ink); }
+.badge-label.is-cannot_tell, .badge-label.is-unusable_frame { background: var(--surface-sunken); color: var(--muted); }
+
+/* live cameras and the pavement model: photos left, the full reading and the upload beside them */
+.live-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.live-cameras { min-width: 0; display: grid; gap: 12px; align-content: start; }
+.live-side { position: sticky; top: 130px; display: grid; gap: 12px; max-height: calc(100vh - 146px); overflow-y: auto; }
+.live-side .classify-drop { min-height: 0; padding: 16px; }
+.live-side .classify-previews.is-paired { grid-template-columns: 1fr 1fr; }
+@media (max-width: 900px) {
+  .live-layout { grid-template-columns: 1fr; }
+  .live-side { position: static; max-height: none; overflow: visible; order: -1; }
+}
+/* classify an image */
+.classify-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; }
+.classify-drop { display: grid; place-items: center; gap: 6px; min-height: 220px; padding: 24px; text-align: center; background: var(--surface); border: 2px dashed var(--line); border-radius: 10px; cursor: pointer; color: var(--muted); font-size: 14px; }
+.classify-drop:hover, .classify-drop.is-dragging { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.classify-drop:focus-within { outline: 2px solid var(--series); outline-offset: 2px; }
+.classify-drop strong { color: var(--ink); font-size: 16px; }
+.classify-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.classify-result { display: grid; gap: 12px; scroll-margin-top: 96px; }
+.classify-status { margin: 0; font-size: 14px; color: var(--muted); }
+.classify-status.is-error { color: var(--critical); }
+.classify-verdict { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.classify-class { font-size: 28px; font-weight: 800; line-height: 1.1; }
+.classify-confidence { font-size: 14px; color: var(--muted); }
+.classify-bars { display: grid; gap: 6px; }
+.classify-bar-row { display: grid; grid-template-columns: 112px 1fr 52px; align-items: center; gap: 10px; font-size: 13px; }
+.classify-bar-row .number { text-align: right; }
+.classify-bar-track { height: 10px; background: var(--surface-sunken); border-radius: 5px; overflow: hidden; }
+.classify-bar-fill { height: 100%; border-radius: 5px; background: var(--series-muted); }
+.classify-bar-row.is-best { font-weight: 700; }
+.classify-bar-row.is-best .classify-bar-fill { background: var(--series); }
+.classify-bars.is-compact { gap: 2px; margin-top: 6px; }
+.classify-bars.is-compact .classify-bar-row { grid-template-columns: 92px 1fr 34px; gap: 6px; font-size: 11px; }
+.classify-bars.is-compact .classify-bar-track { height: 6px; }
+.model-opinion { display: grid; gap: 8px; margin: 14px 0; }
+.classify-choice { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.classify-input-column { display: grid; gap: 10px; }
+.classify-choice select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; max-width: 100%; }
+.classify-previews { display: grid; gap: 10px; }
+.classify-previews.is-paired { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.classify-figure { margin: 0; display: grid; gap: 4px; }
+.classify-figure-picture { aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: var(--surface-sunken); }
+.classify-figure-picture img { width: 100%; height: 100%; object-fit: fill; display: block; }
+.classify-figure figcaption { display: grid; font-size: 12px; color: var(--muted); }
+.classify-figure figcaption strong { color: var(--ink); font-size: 13px; }
+.live-tiles .tile.is-selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* ------------------------------------------------------------ overview and classify pages */
+.overview-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.overview-card { display: block; color: inherit; text-decoration: none; }
+.overview-card:hover { border-color: var(--accent); }
+.overview-card h3 { margin: 0 0 6px; }
+.overview-card p { margin: 0; color: var(--muted); }
+.overview-text { max-width: 80ch; margin-bottom: 12px; }
+.overview-text p:first-child { margin-top: 0; }
+.overview-table { border-collapse: collapse; margin: 8px 0 4px; font-size: 14px; }
+.overview-table th, .overview-table td { padding: 4px 16px 4px 0; text-align: left; border-bottom: 1px solid var(--line); }
+.overview-table td.number { text-align: right; font-family: var(--mono); }
+.classify-main .classify-drop, .classify-main .classify-result, .classify-main .panel-note { max-width: 760px; }
+.model-opinion-result { display: grid; gap: 8px; }
+
+/* Airports and road weather stations open in the sidebar too */
+.map .station-mark, .map .road-weather-mark { cursor: pointer; }
+.map .station-mark:hover, .map .station-mark.is-selected { stroke: var(--accent); stroke-width: 2.4; opacity: 1; }
+.map .road-weather-mark:hover, .map .road-weather-mark.is-selected { stroke: var(--accent); stroke-width: 2.4; }
+.detail-cameras { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.detail-cameras .chip { font-size: 12px; }
+.raw-report { font-size: 12px; margin: 2px 0 10px; overflow-wrap: anywhere; color: var(--muted); }
+.overview-confusion { display: grid; gap: 8px; }
+/* model evaluation: tiles with meters, then per condition: finds it (--series) and right when it says it (--series-2) */
+.model-metrics { display: grid; gap: 12px; margin-bottom: 12px; }
+.model-metrics-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.metric-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .metric-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .metric-tiles { grid-template-columns: 1fr; } }
+.metric-tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 6px; align-content: start; box-shadow: var(--shadow); }
+.metric-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.metric-value { font-family: var(--mono); font-size: 32px; font-weight: 600; line-height: 1.1; }
+.metric-note { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.meter { position: relative; height: 8px; border-radius: 999px; background: var(--surface-sunken); }
+.meter-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--series); }
+.meter-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); border-radius: 1px; opacity: .55; }
+.condition-chart { display: grid; gap: 10px; }
+.condition-chart-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.condition-chart-head h3 { margin: 0; }
+.condition-chart .legend { margin: 0; font-size: 12px; }
+.legend-tick { display: inline-block; width: 2px; height: 12px; margin-right: 6px; vertical-align: -1px; background: var(--ink); opacity: .55; }
+.condition-rows { display: grid; }
+.condition-row { display: grid; grid-template-columns: minmax(110px, 160px) 1fr; gap: 12px 24px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+.condition-rows.has-two .condition-row { grid-template-columns: minmax(110px, 160px) 1fr 1fr; }
+.condition-row.is-head { border-top: 0; padding-top: 0; align-items: end; }
+.condition-column-head { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+.condition-column-head strong { font-size: 13px; color: var(--ink); }
+.condition-column-head .legend-swatch { display: inline-block; width: 12px; height: 8px; border-radius: 4px; margin-right: 6px; vertical-align: 1px; background: var(--series); }
+.condition-column-head.is-said .legend-swatch, .condition-bar.is-said .meter-fill { background: var(--series-2); }
+@media (max-width: 640px) {
+  .condition-rows.has-two .condition-row { grid-template-columns: 1fr 1fr; }
+  .condition-rows.has-two .condition-row > :first-child { grid-column: 1 / -1; }
+  .condition-row.is-head > :first-child { display: none; }
+}
+.condition-name { display: grid; font-size: 14px; }
+.condition-name span { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+.condition-bar { display: grid; grid-template-columns: 1fr 40px; align-items: center; gap: 10px; cursor: default; }
+.condition-value { font-family: var(--mono); font-size: 13px; text-align: right; }
+
+.overview-confusion h3 { margin: 0; }
+.confusion-scroll { overflow-x: auto; }
+.confusion-scroll > table { min-width: 640px; }
+.overview-table.confusion th, .overview-table.confusion td { padding: 5px 8px; text-align: center; }
+.overview-table.confusion th[scope="row"], .overview-table.confusion thead tr:last-child th:first-child { text-align: left; }
+.overview-table.confusion .confusion-said { color: var(--muted); font-weight: 600; border-bottom: 0; }
+.overview-table.confusion { width: 100%; }
+.overview-table.confusion .confusion-answer { width: 11%; white-space: normal; overflow-wrap: break-word; vertical-align: bottom; line-height: 1.25; }
+.overview-table.confusion th[scope="row"] { white-space: normal; }
+.confusion-cell { font-family: var(--mono); background: color-mix(in srgb, var(--series-2) calc(var(--share, 0) * 100%), transparent); }
+.confusion-cell.is-right { box-shadow: inset 0 0 0 2px var(--accent); font-weight: 700; }
+
+/* hidden always hides: a class that sets display (.tile is a grid) must not override it ("Show more" relies on it) */
+[hidden] { display: none !important; }
+/* A middle dot between items: room on both sides (text uses dashboard_format.js SEPARATOR, en spaces) */
+.separator { margin: 0 .45em; }
+
+/* latest photos: filter dropdowns */
+.live-filters { margin: 0 0 12px; }
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.filter-dropdown { position: relative; }
+.filter-button { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px;
+  border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; list-style: none; }
+.filter-button::-webkit-details-marker { display: none; }
+summary.filter-button::after { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg); margin-left: 2px; }
+.filter-dropdown[open] summary.filter-button::after { transform: translateY(1px) rotate(-135deg); }
+.filter-button:hover, .filter-button:focus-visible { border-color: var(--accent); }
+.filter-dropdown.is-active > .filter-button, .filter-button.is-active { background: var(--accent-soft); border-color: var(--accent); }
+.filter-clear { font-size: 15px; line-height: 1; color: var(--muted); }
+.filter-menu { position: absolute; z-index: 6; top: calc(100% + 4px); left: 0; min-width: 240px; padding: 6px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgb(0 0 0 / .14); display: grid; }
+.filter-option { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+.filter-option:hover { background: var(--surface-sunken); }
+.filter-option input { accent-color: var(--accent); margin: 0; }
+.filter-count { margin-left: auto; color: var(--muted); font-size: 12px; }
+.filter-rule { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+.filter-hint { font-size: 12px; color: var(--muted); }
+.filter-status { display: flex; gap: 12px; align-items: baseline; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.link-button { font: inherit; font-size: 12px; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
+/* Label page (label.html): on top of dashboard.css's colors, type and buttons. */
+[hidden] { display: none !important; }
+.labeler { font-size: 14px; opacity: .92; }
+.labeler button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+.save-error { margin: 8px 0 0; padding: 8px 12px; border-radius: 6px; background: #fdecea; color: #8a1c12; font-size: 14px; font-weight: 600; }
+.mock-banner { background: var(--warning); color: #fff; font-size: 13px; font-weight: 700; text-align: center; padding: 4px 12px; }
+.label-main { padding-block: 16px 40px; display: grid; gap: 12px; }
+
+.source-tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--line); }
+.source-tabs button { font: inherit; font-weight: 700; font-size: 15px; padding: 10px 16px; border: 0; background: none; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+.source-tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+
+.storm-banner { background: #1c211e; color: #ffb547; border-radius: 8px; padding: 10px 14px; font-weight: 700; }
+.storm-banner.is-calm { background: var(--surface-sunken); color: var(--muted); font-weight: 600; }
+.day-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.day-strip { display: flex; flex-wrap: wrap; gap: 4px; }
+.day-strip button { font: inherit; font-size: 12px; line-height: 1.15; width: 46px; padding: 4px 0; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; text-align: center; }
+.day-strip button .month { font-weight: 800; color: var(--accent); }
+.day-strip button .day-number { display: block; font-weight: 800; font-size: 15px; }
+.day-strip button.is-rain { background: #d7e6f7; border-color: #9bbbe0; }
+.day-strip button.is-snow { background: #e5e2f5; border-color: #a99fd8; }
+.day-strip button.is-ice { background: #f6dcdc; border-color: #d99a9a; }
+.day-strip button.is-all { width: 52px; border-color: var(--accent); }
+.day-strip button[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 1px; }
+.day-legend { font-size: 12px; color: var(--muted); display: flex; gap: 10px; }
+.day-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.day-legend .is-rain::before { background: #d7e6f7; border: 1px solid #9bbbe0; }
+.day-legend .is-snow::before { background: #e5e2f5; border: 1px solid #a99fd8; }
+.day-legend .is-ice::before { background: #f6dcdc; border: 1px solid #d99a9a; }
+
+.reveal { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; background: var(--accent-soft); border-radius: 8px; padding: 8px 14px; font-size: 14px; }
+.reveal strong { font-weight: 800; }
+.reveal .is-match { color: var(--good); font-weight: 800; }
+.reveal .is-different { color: var(--critical); font-weight: 800; }
+
+.label-work { display: grid; gap: 12px; }
+.photo-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.photo-pair.has-no-baseline { grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); }
+.photo-side { display: grid; gap: 10px; align-content: start; }
+.model-box { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 12px 14px; display: grid; gap: 8px; }
+.model-box.is-hidden { padding: 6px 10px; justify-self: start; }
+.model-box .model-header { display: flex; justify-content: space-between; align-items: center; }
+.model-box .model-toggle { font: inherit; font-size: 12px; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.model-box .model-toggle kbd { text-decoration: none; }
+.model-box .eyebrow { font-size: 12px; color: var(--muted); }
+.model-box .model-top { display: flex; align-items: baseline; gap: 10px; }
+.model-box .model-class { font-size: 22px; font-weight: 800; }
+.model-box .model-confidence { font-size: 13px; color: var(--muted); }
+.model-box .model-bars { display: grid; gap: 4px; }
+.model-box .model-bar { display: grid; grid-template-columns: 112px 1fr 38px; align-items: center; gap: 8px; font-size: 12px; }
+.model-box .model-bar-track { height: 6px; border-radius: 3px; background: var(--surface-sunken); overflow: hidden; }
+.model-box .model-bar-fill { height: 100%; background: var(--accent); }
+.model-box .model-bar span:last-child { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.model-box .model-none { font-size: 13px; color: var(--muted); margin: 0; }
+.photo { margin: 0; position: relative; overflow: hidden; border-radius: 8px; background: #000; aspect-ratio: 16 / 9;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.photo img { width: 100%; height: 100%; object-fit: contain; display: block; transition: transform .12s ease-out; pointer-events: none; }
+.photo-pair.is-zoomed .photo img { transform: scale(2.6); transition: none; }
+.photo-pair.is-zoomed #photo-frame { cursor: zoom-out; touch-action: none; }
+#photo-frame { cursor: zoom-in; }
+.photo .flip { position: absolute; inset: 0; }
+.photo figcaption { position: absolute; left: 8px; bottom: 8px; background: rgba(0, 0, 0, .62); color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 4px; pointer-events: none; }
+.touch-only { display: none; }
+@media (pointer: coarse) { .touch-only { display: inline; } .mouse-only { display: none; } }
+@media (max-width: 760px) {
+  .photo-pair, .photo-pair.has-no-baseline { grid-template-columns: 1fr; }
+  .photo.is-baseline { display: none; }      /* phones: hold the photo to see the dry day instead */
+  /* The condition buttons right under the photo; the model's reading goes below the optional details. */
+  .photo-pair, .photo-side { display: contents; }
+  #photo-frame { order: 1; } .frame-info { order: 2; } .condition-buttons { order: 3; } .save-error { order: 4; }
+  .secondary-actions { order: 5; } .tag-row { order: 6; } .model-box { order: 7; }
+}
+/* Wide, with the dry day beside the frame: the two photos side by side, then the buttons; the model's
+   reading (beside the frame when there is no dry day) goes below, so the buttons stay above the fold. */
+@media (min-width: 761px) {
+  .label-work:has(.photo-pair:not(.has-no-baseline)) { grid-template-columns: 1fr 1fr; }
+  .label-work:has(.photo-pair:not(.has-no-baseline)) > * { grid-column: 1 / -1; }
+  .photo-pair:not(.has-no-baseline), .photo-pair:not(.has-no-baseline) .photo-side { display: contents; }
+  .photo-pair:not(.has-no-baseline) #photo-frame { grid-column: 1; order: 1; }
+  .photo-pair:not(.has-no-baseline) #photo-baseline { grid-column: 2; order: 1; }
+  .photo-pair:not(.has-no-baseline) .model-box { grid-column: 1 / -1; order: 7; max-width: 520px; }
+  .label-work:has(.photo-pair:not(.has-no-baseline)) > .frame-info { order: 2; }
+  .label-work:has(.photo-pair:not(.has-no-baseline)) > .condition-buttons { order: 3; }
+  .label-work:has(.photo-pair:not(.has-no-baseline)) > .save-error { order: 4; }
+  .label-work:has(.photo-pair:not(.has-no-baseline)) > .secondary-actions { order: 5; }
+  .label-work:has(.photo-pair:not(.has-no-baseline)) > .tag-row { order: 6; }
+}
+
+.frame-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; font-size: 14px; color: var(--muted); }
+.frame-info .camera-name { font-weight: 800; font-size: 17px; color: var(--ink); }
+.frame-info .reason { background: var(--surface-sunken); color: var(--ink); border-radius: 999px; padding: 1px 10px; font-size: 13px; font-weight: 600; }
+.frame-info .link-button { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.frame-info .weather { flex-basis: 100%; color: var(--ink); }
+
+.tag-row { display: grid; gap: 6px; }
+.tag-row .chip { font-size: 13px; padding: 3px 10px; }
+.tag-row .tag-intro { margin: 0; font-size: 13px; color: var(--muted); }
+.tag-row .tag-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tag-row .tag-label { font-size: 12px; font-weight: 700; color: var(--muted); min-width: 92px; }
+/* The page's main action: the largest, tinted controls on the page, right under the photo. */
+.condition-buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.condition-buttons button { font: inherit; font-weight: 800; font-size: 20px; min-height: 72px; padding: 10px; border-radius: 12px; border: 2px solid var(--accent); background: var(--accent-soft); color: var(--ink); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.condition-buttons button:hover { background: var(--accent); color: var(--on-accent); }
+.condition-buttons button:active { background: var(--accent); color: var(--on-accent); }
+.condition-buttons button.is-unsure { border-style: dashed; font-weight: 700; color: var(--muted); background: var(--surface); }
+@media (max-width: 520px) { .condition-buttons { grid-template-columns: repeat(2, 1fr); } .condition-buttons button { min-height: 60px; font-size: 18px; } }
+kbd { font: 600 11px var(--mono); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; color: var(--muted); background: var(--surface-sunken); }
+@media (pointer: coarse) { kbd { display: none; } }
+
+.secondary-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.secondary-actions .button[disabled] { opacity: .4; cursor: default; }
+.note summary { cursor: pointer; color: var(--accent); font-size: 14px; }
+.note input { font: inherit; width: min(420px, 80vw); margin-top: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; }
+.button.is-primary { background: var(--accent); color: var(--on-accent); }
+
+.empty-state { background: var(--surface); border-radius: 10px; padding: 30px; text-align: center; font-size: 16px; }
+
+.who { border: 0; border-radius: 12px; padding: 24px; max-width: 380px; width: calc(100vw - 32px); box-shadow: 0 10px 40px rgba(0, 0, 0, .25); background: var(--surface); color: var(--ink); }
+.who::backdrop { background: rgba(10, 20, 14, .55); }
+.who h2 { margin: 0 0 4px; font-size: 20px; }
+.who form { display: grid; gap: 12px; }
+.who label { display: grid; gap: 4px; font-weight: 600; font-size: 14px; }
+.who input, .who select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+
+.team-frames { display: grid; gap: 12px; margin-top: 40px; }
+.team-frames h2 { margin: 0; }
+.team-frames .section-intro { margin: 0; max-width: 72ch; color: var(--muted); line-height: 1.5; }
+.team-tiles { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.team-tile img.tile-image { display: block; object-fit: cover; }
+.team-tile .tile-done { font-size: 12px; font-weight: 700; color: var(--accent); }
+.earlier-answer { color: var(--accent); font-weight: 600; }
+</style>
+
+<header class="top-bar">
+  <div class="wrap">
+    <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">NE</span>Nebraska Camera Weather</a>
+    <nav class="top-nav" aria-label="Pages">
+      <a href="index.html" data-page="overview">Overview</a>
+      <a href="map.html" data-page="map">Map &amp; cameras</a>
+      <a href="classify.html" data-page="classify">Classify an image</a>
+      <a href="label.html" data-page="label">Label</a>
+    </nav>
+    <span class="labeler" id="labeler"></span>
+  </div>
+  <div class="update-bar" id="update-bar" role="status" hidden>
+    <span>Newer data is available.</span>
+    <button type="button" class="update-bar-button" id="update-bar-button">Reload</button>
+  </div>
+</header>
+<script>
+// The top bar is shared by every page (dashboard_export.PAGES); the page's own <html data-page> marks its link.
+document.querySelector(`.top-nav a[data-page="${document.documentElement.dataset.page}"]`)?.setAttribute("aria-current", "page");
+</script>
+<div class="mock-banner" id="mock-banner" hidden></div>
+
+<main class="wrap label-main">
+  <div class="source-tabs" role="tablist" aria-label="Which frames to label">
+    <button type="button" role="tab" data-source="now" aria-selected="true">Now</button>
+    <button type="button" role="tab" data-source="day" aria-selected="false">Past</button>
+    <button type="button" role="tab" data-source="team" aria-selected="false">Labeled</button>
+  </div>
+  <div id="source-detail"></div>
+  <div class="reveal" id="reveal" role="status" hidden></div>
+
+  <section class="label-work" id="label-work" aria-label="Frame to label">
+    <div class="photo-pair" id="photo-pair">
+      <figure class="photo" id="photo-frame">
+        <img id="frame-image" alt="Camera frame to label" draggable="false">
+        <img id="frame-baseline-flip" class="flip" alt="" draggable="false" hidden>
+        <figcaption>This frame<span class="photo-hint"><span class="separator" aria-hidden="true">·</span><span class="mouse-only">click</span><span class="touch-only">tap</span> to zoom<span class="touch-only">, hold for the dry day</span></span></figcaption>
+      </figure>
+      <div class="photo-side">
+        <figure class="photo is-baseline" id="photo-baseline">
+          <img id="baseline-image" alt="The same camera on a dry day" draggable="false">
+          <figcaption>Same camera on a dry day</figcaption>
+        </figure>
+        <aside class="model-box" id="model-box" aria-label="The model's reading of this frame"></aside>
+      </div>
+    </div>
+    <div class="frame-info" id="frame-info"></div>
+
+    <div class="condition-buttons" id="condition-buttons" role="group" aria-label="Road condition"></div>
+    <p class="save-error" id="save-error" role="alert" hidden></p>
+    <div class="secondary-actions">
+      <button type="button" class="button" id="bad-photo">Bad photo <kbd>B</kbd></button>
+      <button type="button" class="button" id="skip">Skip <kbd>S</kbd></button>
+      <button type="button" class="button" id="undo" disabled>Go back <kbd>←</kbd></button>
+      <details class="note">
+        <summary>Add a note</summary>
+        <input type="text" id="note" maxlength="300" placeholder="Anything the buttons don't cover">
+      </details>
+    </div>
+    <div class="tag-row" id="tag-row" role="group" aria-label="Optional details"></div>
+  </section>
+  <div class="empty-state" id="empty-state" hidden></div>
+
+  <section class="team-frames" id="team-frames" aria-labelledby="team-frames-heading" hidden>
+    <h2 id="team-frames-heading">Frames labeled by our team</h2>
+    <p class="section-intro">Select any frame to add your own label.</p>
+    <div class="chips" id="team-filters" role="group" aria-label="Condition"></div>
+    <div class="tiles team-tiles" id="team-tiles"></div>
+    <div class="more-row"><button type="button" class="button" id="team-more" hidden>Show more</button></div>
+  </section>
+</main>
+
+<dialog class="who" id="who">
+  <form method="dialog" id="who-form">
+    <h2>Who is labeling?</h2>
+    
+    <label>Your name <input type="text" id="who-name" required maxlength="80" autocomplete="name"></label>
+    <label>Organization
+      <select id="who-organization">
+        <option>NDOT</option><option>UNL</option><option>Other</option>
+      </select>
+    </label>
+    <button type="submit" class="button is-primary">Start labeling</button>
+  </form>
+</dialog>
+
+<script>
+/* Pure text and number formatting for the dashboard: no page elements, no shared state.
+   Tested with Node (tests/test_dashboard_format.py runs tests/dashboard_format.test.js). */
+
+function formatNumber(value, digits = 0) {
+  if (value === null || value === undefined || Number.isNaN(value)) return "–";
+  // A true minus sign (U+2212), as in the page's notes, rather than a hyphen.
+  return Number(value).toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits }).replace(/^-/, "\u2212");
+}
+function parseUtc(text) { return text ? new Date(text) : null; }
+function formatLocalTime(text, withDate = true) {
+  const moment = parseUtc(text);
+  if (!moment) return "–";
+  if (!withDate) return moment.toLocaleString(undefined, { hour: "numeric", minute: "2-digit" });
+  // A weekday alone is ambiguous more than about a week away (e.g. the end of a year-long collection)
+  const isWithinAWeek = Math.abs(moment.getTime() - Date.now()) < 6 * 24 * 3600 * 1000;
+  return moment.toLocaleString(undefined, isWithinAWeek
+    ? { weekday: "short", hour: "numeric", minute: "2-digit" }
+    : { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+}
+function formatAge(text) {
+  const moment = parseUtc(text);
+  if (!moment) return "never";
+  const minutes = Math.round((Date.now() - moment.getTime()) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48 ? `${hours} h ${minutes % 60} min ago` : `${Math.round(hours / 24)} days ago`;
+}
+function formatVisibility(miles, isAtMaximum) {
+  if (miles === null || miles === undefined) return "–";
+  return isAtMaximum ? "10+ mi" : `${formatNumber(miles, miles < 1 ? 2 : 1)} mi`;
+}
+/* Airport weather codes -> plain words, e.g. "+TSRA BR" -> "heavy thunderstorm with rain, mist" */
+const weatherPhenomenonWords = { RA: "rain", SN: "snow", DZ: "drizzle", PL: "ice pellets", GR: "hail", GS: "small hail",
+  SG: "snow grains", IC: "ice crystals", UP: "unidentified precipitation", FG: "fog", BR: "mist", HZ: "haze", FU: "smoke",
+  DU: "dust", SA: "sand", SQ: "squalls", FC: "funnel cloud", VA: "volcanic ash", PY: "spray", PO: "dust whirls",
+  SS: "sandstorm", DS: "dust storm" };
+const weatherDescriptorWords = { MI: "shallow", PR: "partial", BC: "patchy", DR: "drifting", BL: "blowing", FZ: "freezing" };
+function describeWeatherGroup(group) {
+  let intensity = "", isNearby = false;
+  if (group.startsWith("-")) { intensity = "light "; group = group.slice(1); }
+  else if (group.startsWith("+")) { intensity = "heavy "; group = group.slice(1); }
+  if (group.startsWith("VC")) { isNearby = true; group = group.slice(2); }
+  const descriptors = [];
+  while (["MI", "PR", "BC", "DR", "BL", "SH", "TS", "FZ"].includes(group.slice(0, 2))) { descriptors.push(group.slice(0, 2)); group = group.slice(2); }
+  const phenomena = [];
+  for (let index = 0; index < group.length; index += 2) phenomena.push(weatherPhenomenonWords[group.slice(index, index + 2)] || group.slice(index, index + 2));
+  const modifiers = descriptors.filter(code => weatherDescriptorWords[code]).map(code => weatherDescriptorWords[code]).join(" ");
+  let phrase = [modifiers, phenomena.join(" and ")].filter(Boolean).join(" ");
+  if (descriptors.includes("SH")) phrase = phrase ? `${phrase} showers` : "showers";
+  if (descriptors.includes("TS")) phrase = phrase ? `thunderstorm with ${phrase}` : "thunderstorm";
+  return `${intensity}${phrase}${isNearby ? " nearby" : ""}`.trim();
+}
+function describeWeather(rawCodes) {
+  if (!rawCodes) return "none reported";
+  return rawCodes.split(/\s+/).filter(Boolean).map(describeWeatherGroup).join(", ");
+}
+
+function niceMaximum(value) {
+  if (!value || value <= 0) return 1;
+  const magnitude = 10 ** Math.floor(Math.log10(value));
+  for (const step of [1, 2, 2.5, 5, 10]) if (step * magnitude >= value) return step * magnitude;
+  return 10 * magnitude;
+}
+
+/* How often an airport reports, measured from its own reports over the last 48 hours. */
+function describeReportInterval(station, isLong = false) {
+  const minutes = station.routine_report_interval_minutes;
+  const long = {
+    five_minute: "reports every 5 minutes (temperature hourly)",
+    twenty_minute: "reports every 20 minutes",
+    hourly: "reports hourly",
+    other: minutes ? `reports about every ${formatNumber(minutes)} minutes` : "report interval unknown",
+    unknown: "report interval unknown",
+  };
+  const short = { five_minute: "5 min", twenty_minute: "20 min", hourly: "60 min", other: minutes ? `~${formatNumber(minutes)} min` : "unknown", unknown: "unknown" };
+  return (isLong ? long : short)[station.report_interval] || (isLong ? long.unknown : short.unknown);
+}
+
+
+
+/* Between items in a line of text: a middle dot with an en space each side (a plain space looks cramped). */
+const SEPARATOR = "\u2002·\u2002";
+/* A road station's latest raw reading, e.g. "air 64 °F · pavement 71 °F · wind 7 mph at Thu 12:05 PM" */
+function describeRoadReading(station) {
+  const parts = [];
+  if (station.air_temperature_fahrenheit !== null && station.air_temperature_fahrenheit !== undefined) parts.push(`air ${formatNumber(station.air_temperature_fahrenheit)} °F`);
+  if (station.pavement_temperature_fahrenheit !== null && station.pavement_temperature_fahrenheit !== undefined) parts.push(`pavement ${formatNumber(station.pavement_temperature_fahrenheit)} °F`);
+  if (station.wind_speed_knots !== null && station.wind_speed_knots !== undefined) parts.push(`wind ${formatNumber(station.wind_speed_knots * 1.15078)} mph`);
+  return `${parts.join(SEPARATOR) || "no values"} at ${formatLocalTime(station.latest_observed_at_utc)}`;
+}
+
+/* NDOT road condition classes (Roboflow labels) and our two extra ones, as people read them. */
+/* Distances are stored in kilometers and shown in miles. */
+const MILES_PER_KILOMETER = 0.621371;
+function formatDistance(kilometers, digits = 1) {
+  if (kilometers === null || kilometers === undefined) return "–";
+  return `${formatNumber(kilometers * MILES_PER_KILOMETER, digits)} mi`;
+}
+const STATION_RANGE_TEXT = "30 mi";   // maximum_station_distance_kilometers (48.28 km) of the linking code
+
+const roadConditionNames = {
+  dry_pavement: "Dry", wet_pavement: "Wet", damp_pavement: "Damp", frost: "Frost", snow: "Snow",
+  compacted_snow: "Compacted snow", drifted_snow: "Drifted snow", slush: "Slush", ice: "Ice",
+  cannot_tell: "Can't tell", unusable_frame: "Unusable",
+};
+function describeRoadCondition(name) {
+  if (name === null || name === undefined || name === "") return "–";
+  return roadConditionNames[name] || String(name).replace(/_/g, " ");
+}
+if (typeof module !== "undefined") module.exports = { describeRoadReading, formatNumber, parseUtc, formatLocalTime, formatAge, formatVisibility, describeWeatherGroup, describeWeather, niceMaximum, describeReportInterval, describeRoadCondition, formatDistance, STATION_RANGE_TEXT };
+/* Label page: road experts label camera frames with the pavement condition they see.
+
+   Three sources of frames:
+     Now        the latest frame of each camera (classify_baselines.json, as on the dashboard),
+                cameras whose nearest airport reports rain, snow or freezing rain first
+     Past       today's earlier frames and the last two weeks' (rain, snow or freezing rain reported, ...)
+     Labeled    frames the UNL team already labeled, most useful first (or one condition, from the tiles below);
+                the team's label stays hidden until they answer
+   After each label the page shows what the model (and, for team frames, the team) said.
+
+   Labels are saved to the project's Supabase (labels and label_retractions; supabase/labels.sql).
+   Past and team frames come from label_index.json; in the preview data it is made-up picks
+   ("mock": true), and labels on those frames, or on any local copy of the site, are marked is_test. */
+"use strict";
+
+const CONDITIONS = [         // keys 1-8, in this order; the sponsors' categories may replace these
+  { key: "dry", name: "Dry" }, { key: "wet", name: "Wet" }, { key: "snow", name: "Snow" },
+  { key: "compacted_snow", name: "Compacted snow" }, { key: "slush", name: "Slush" }, { key: "ice", name: "Ice" },
+  { key: "drifted_snow", name: "Drifted snow" }, { key: "cannot_tell", name: "Can't tell", isUnsure: true },
+];
+const CONDITION_NAMES = Object.fromEntries([...CONDITIONS, { key: "bad_photo", name: "Bad photo" }].map(c => [c.key, c.name]));
+// Optional details, in groups, each with what it means (shown on hover); a label holds at most MAXIMUM_TAGS
+// (supabase/labels.sql). The tag text is what is saved.
+const QUICK_TAGS = [
+  ["On the road", [
+    ["All lanes covered", "Snow, slush or ice across every lane, wheel tracks included"],
+    ["Wheel tracks bare", "The wheel tracks are clear, with snow or slush between and beside them"],
+    ["Patchy", "Some stretches covered, some bare"],
+    ["Shoulders only", "The lanes are bare; only the shoulders or edges are covered"],
+    ["Snow beside road only", "Snow on the fields or median, but the road itself is not covered"],
+    ["Directions differ", "One direction of travel looks different from the other"],
+    ["Treated", "Brine lines, salt or sand on the road, or a plow in view"]]],
+  ["In the air", [
+    ["Snow falling", "Flakes in the air"],
+    ["Rain or drizzle", "Drops in the air or on the lens"],
+    ["Blowing snow", "Snow blowing across the road"],
+    ["Fog", "The far road fades into fog or mist"]]],
+  ["Hard to judge", [
+    ["Could be ice", "A shine that could be ice as well as water"],
+    ["Too dark", "Night, or too dim to see the surface"],
+    ["Glare", "Sun or headlights wash out the road"],
+    ["Lens dirty or wet", "Dirt, drops, frost or snow on the lens"],
+    ["Road too far", "The road is small or far from the camera"]]]];
+const MAXIMUM_TAGS = 10;
+const HOLD_MILLISECONDS = 280;          // a press this long on the photo shows the dry day instead of zooming
+const PRELOAD_AHEAD = 3;
+const LABEL_INDEX_URL = "label_index.json";
+
+const page = {
+  labeler: null, browserId: null, source: "now", day: null, teamCondition: null, teamOrder: "useful", frames: [], position: 0,
+  labeledElsewhere: new Set(), teamLabels: new Set(), teamLabelsOpen: false, tags: new Set(), weatherShown: false, answers: new Map(), summary: null, indexRequest: null, nowFrames: null, emptyMessage: null, isSaving: false,
+};
+const $ = id => document.getElementById(id);
+function element(tagName, attributes = {}, children = []) {
+  const created = document.createElement(tagName);
+  for (const [name, value] of Object.entries(attributes)) {
+    if (name === "text") created.textContent = value;
+    else if (value !== null && value !== undefined && value !== false) created.setAttribute(name, value);
+  }
+  for (const child of [].concat(children)) if (child !== null && child !== undefined) created.append(child);
+  return created;
+}
+
+/* ------------------------------------------------------------ where labels go */
+// The publishable key is meant to be public: it can only add rows (see supabase/labels.sql).
+const SUPABASE = { url: "https://bdvfsntuwsxwfolxtesd.supabase.co", key: "sb_publishable__7OEAYuz5wnDLpaudCgTRQ_cWLuqnYg" };
+const IS_LOCAL_COPY = ["localhost", "127.0.0.1", "[::1]", ""].includes(location.hostname);
+async function addRow(table, row) {
+  let response;
+  try {
+    response = await fetch(`${SUPABASE.url}/rest/v1/${table}`, {
+      method: "POST", body: JSON.stringify(row),
+      headers: { apikey: SUPABASE.key, "Content-Type": "application/json", Prefer: "return=minimal" },
+    });
+  } catch { throw new Error("Couldn't reach the label database. Check your connection and try again."); }
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error(`Saving to ${table} failed: ${response.status} ${detail}`);
+    // A paused free project answers 5xx (or 540); anything else is a mistake on our side.
+    throw new Error(response.status >= 500 ? "The label database is asleep or down. Please tell the UNL team." : `The label wasn't saved (error ${response.status}). Please tell the UNL team.`);
+  }
+}
+/* What this browser remembers (who is labeling, its id, the frames it labeled), kept as well as a browser
+   allows: in localStorage and a copy in IndexedDB, so losing one restores from the other, and the browser
+   is asked to keep this site's storage (navigator.storage.persist). Nothing here leaves the browser.
+   Safari still clears both after 7 days without a visit, and a private window forgets on close. */
+const REMEMBERED_KEYS = ["labelPage.labeler", "labelPage.browserId", "labelPage.labels", "labelPage.showModel"];
+const remembered = {
+  database: null,
+  open() {
+    this.database = this.database || new Promise(resolve => {
+      try {
+        const request = indexedDB.open("labelPage", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("values");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => resolve(null);
+      } catch { resolve(null); }
+    });
+    return this.database;
+  },
+  async copy(key) {
+    const database = await this.open();
+    if (!database) return null;
+    return new Promise(resolve => {
+      try {
+        const request = database.transaction("values").objectStore("values").get(key);
+        request.onsuccess = () => resolve(typeof request.result === "string" ? request.result : null);
+        request.onerror = () => resolve(null);
+      } catch { resolve(null); }
+    });
+  },
+  async keepCopy(key, value) {
+    const database = await this.open();
+    try { if (database) database.transaction("values", "readwrite").objectStore("values").put(value, key); } catch { /* the copy is optional */ }
+  },
+  set(key, value) {
+    try { localStorage.setItem(key, value); } catch { /* full or blocked: the copy still has it */ }
+    this.keepCopy(key, value);
+  },
+  /* Before anything reads localStorage: a key it lost comes back from the copy, and the copy is refreshed. */
+  async restore() {
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch { /* optional */ }
+    await Promise.all(REMEMBERED_KEYS.map(async key => {
+      let value = null;
+      try { value = localStorage.getItem(key); } catch { /* blocked */ }
+      if (value === null) {
+        value = await this.copy(key);
+        if (value !== null) try { localStorage.setItem(key, value); } catch { /* blocked */ }
+      } else this.keepCopy(key, value);
+    }));
+  },
+};
+const labelStore = {
+  storageKey: "labelPage.labels",   // this browser's labels, so its frames are not offered again
+  all() { try { return JSON.parse(localStorage.getItem(this.storageKey) || "[]") || []; } catch { return []; } },
+  async submit(label, isTest) {
+    const saved = { ...label, label_id: crypto.randomUUID(), is_test: isTest };
+    await addRow("labels", saved);
+    remembered.set(this.storageKey, JSON.stringify([...this.all(), { label_id: saved.label_id, frame_id: saved.frame_id }]));
+    return saved.label_id;
+  },
+  async undo(labelId, isTest, frameId) {
+    await addRow("label_retractions", { label_id: labelId, browser_id: page.browserId, is_test: isTest });
+    remembered.set(this.storageKey, JSON.stringify(this.all().filter(label => label.label_id !== labelId)));
+    page.labeledElsewhere.delete(frameId);
+  },
+};
+function showSaveError(message) {
+  $("save-error").textContent = message;
+  $("save-error").hidden = !message;
+}
+function labeledHere() { return new Set([...labelStore.all().map(label => label.frame_id), ...page.labeledElsewhere]); }
+/* The frames this labeler already labeled anywhere (by name, in any browser) or this browser did, from the label
+   database (labeled_frame_ids, supabase/labels.sql), so another device or cleared storage does not offer them again.
+   Offline, or before that function exists, the browser's own list stands alone. */
+const LABELED_LOOKUP_MILLISECONDS = 4000;
+async function fetchLabeledElsewhere() {
+  if (!page.labeler) return;
+  const lookup = (async () => {
+    const response = await fetch(`${SUPABASE.url}/rest/v1/rpc/labeled_frame_ids`, {
+      method: "POST", body: JSON.stringify({ labeler: page.labeler.name, browser: page.browserId }),
+      headers: { apikey: SUPABASE.key, "Content-Type": "application/json" },
+    });
+    if (!response.ok) return;
+    const ids = await response.json();
+    if (Array.isArray(ids)) page.labeledElsewhere = new Set(ids.filter(id => typeof id === "string"));
+  })().catch(() => { /* the browser's own list */ });
+  await Promise.race([lookup, new Promise(resolve => setTimeout(resolve, LABELED_LOOKUP_MILLISECONDS))]);
+}
+
+/* ------------------------------------------------------------ who is labeling */
+function setUpLabeler() {
+  try { page.browserId = localStorage.getItem("labelPage.browserId"); } catch { page.browserId = null; }
+  page.browserId = page.browserId || crypto.randomUUID();
+  remembered.set("labelPage.browserId", page.browserId);
+  try { page.labeler = JSON.parse(localStorage.getItem("labelPage.labeler")); } catch { page.labeler = null; }
+  if (page.labeler && !page.labeler.name) page.labeler = null;
+  $("who-form").addEventListener("submit", () => {
+    page.labeler = { name: $("who-name").value.trim(), organization: $("who-organization").value };
+    remembered.set("labelPage.labeler", JSON.stringify(page.labeler));
+    showLabeler();
+    page.labeledElsewhere = new Set();   // a different name: that labeler's frames instead
+    fetchLabeledElsewhere().then(() => { loadSource().catch(showLoadError); showTeamFrames(); });
+  });
+  showLabeler();
+  if (!page.labeler) askWhoIsLabeling();
+}
+function askWhoIsLabeling() {
+  if (page.labeler) { $("who-name").value = page.labeler.name; $("who-organization").value = page.labeler.organization; }
+  $("who").showModal();
+}
+function showLabeler() {
+  const holder = $("labeler");
+  if (!page.labeler) { holder.replaceChildren(); return; }
+  const change = element("button", { type: "button", text: "not you?" });
+  change.addEventListener("click", askWhoIsLabeling);
+  holder.replaceChildren(`${page.labeler.name}${SEPARATOR}${page.labeler.organization} (`, change, ")");
+}
+
+/* ------------------------------------------------------------ weather words */
+function stormKind(weatherCodes) {
+  if (!weatherCodes) return null;
+  if (/FZ(RA|DZ)|PL/.test(weatherCodes)) return "ice";
+  if (/SN|SG|IC/.test(weatherCodes)) return "snow";
+  if (/RA|DZ|UP/.test(weatherCodes)) return "rain";
+  return null;
+}
+const STORM_WORDS = { ice: "freezing rain or sleet", snow: "snow", rain: "rain" };
+
+/* ------------------------------------------------------------ the three sources */
+async function fetchJson(url) {
+  const response = await fetch(`${url}?t=${Date.now()}`);
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  return response.json();
+}
+
+async function nowFrames() {
+  if (!page.nowFrames) {
+    const [baselines, summary] = await Promise.all([fetchJson("classify_baselines.json"), page.summary || fetchJson("summary.json")]);
+    page.summary = summary;
+    const cameras = new Map(summary.cameras.map(camera => [camera.camera_view_id.toLowerCase(), camera]));
+    const stations = new Map(summary.stations.map(station => [station.station_id, station]));
+    const roadStations = new Map((summary.road_weather_stations || []).map(station => [station.station_id, station]));
+    page.nowFrames = baselines.cameras.filter(entry => entry.frame).map(entry => {
+      const camera = cameras.get(entry.camera_view_id.toLowerCase()) || {};
+      const station = stations.get(camera.nearest_station_id);
+      const roadStation = roadStations.get(camera.road_station_id);
+      const latest = station && station.latest;
+      const kind = stormKind(latest && latest.raw_present_weather_codes);
+      const weather = [];
+      if (latest) weather.push(`${station.station_id} airport at ${formatLocalTime(latest.observed_at_utc, false)}: ${describeWeather(latest.raw_present_weather_codes)}, can see ${formatVisibility(latest.visibility_miles, latest.is_visibility_at_reporting_maximum)}`);
+      if (station && station.latest_temperature) weather.push(`air ${formatNumber(station.latest_temperature.air_temperature_fahrenheit)} °F`);
+      if (roadStation && roadStation.pavement_temperature_fahrenheit !== null && roadStation.pavement_temperature_fahrenheit !== undefined)
+        weather.push(`pavement ${formatNumber(roadStation.pavement_temperature_fahrenheit)} °F (road sensor ${roadStation.station_id})`);
+      return {
+        frame_id: `${entry.camera_view_id}@${entry.captured_at_utc}`, camera_view_id: entry.camera_view_id,
+        camera_name: camera.camera_name || entry.camera_view_id, captured_at_utc: entry.captured_at_utc,
+        // dry_picture: the dry frames lined up with this frame (sharp sign posts); older baselines have only the model's median
+        image: entry.frame, baseline: entry.dry_picture || entry.baseline || null, storm: kind,
+        reason: kind ? `${STORM_WORDS[kind]} reported nearby` : null, weather: weather.join(SEPARATOR) || null,
+        model: entry.prediction ? entry.prediction.probabilities : null, longitude: camera.longitude ?? 0,
+        // the same shape as a past day's report (model/label_frames.py), for the interest score
+        weather_report: latest ? { ...latest, station_id: station.station_id,
+          air_temperature_fahrenheit: station.latest_temperature ? station.latest_temperature.air_temperature_fahrenheit : null } : null,
+      };
+    });
+    page.nowFrames = byInterest(page.nowFrames);
+  }
+  return page.nowFrames;
+}
+/* How useful a frame is to label. The model's reading: winter on the road most, then wet, then how unsure it is.
+   The nearest airport: freezing rain or sleet, snow or rain reported, low visibility, and air at or below freezing.
+   Dry frames the model is sure of under a calm sky come last, and frames with no reading (too dark) after those. */
+const WINTER_KEYS = ["snow", "compacted_snow", "slush", "ice", "drifted_snow"];
+const STORM_WEIGHT = { ice: 1.5, snow: 1.2, rain: 0.6 };
+function airportInterest(frame) {
+  const report = frame.weather_report || {};
+  const visibility = report.visibility_miles, air = report.air_temperature_fahrenheit;
+  let score = STORM_WEIGHT[frame.storm] || 0;
+  if (typeof visibility === "number") score += 0.6 * Math.max(0, 1 - visibility / 10);    // 0 at 10 mi or more
+  if (typeof air === "number" && air <= 32) score += 0.3;
+  return score;
+}
+function interest(frame) {
+  const storm = airportInterest(frame);
+  const probabilities = frame.model;
+  if (!probabilities) return storm - 2;
+  const winter = WINTER_KEYS.reduce((sum, key) => sum + (probabilities[key] || 0), 0);
+  const wet = probabilities.wet || 0;
+  const unsure = 1 - Math.max(...Object.values(probabilities));
+  // a team frame: the model disagreeing with our team's label makes a second opinion most useful
+  const disagreement = frame.team_label ? disagreementOf(frame) : 0;
+  return storm + 1.5 * winter + 0.5 * wet + unsure + disagreement;
+}
+/* How much the model disagrees with our team's label, 0 to 1, by the reading the page shows: the deployed model's.
+   It was trained on these frames, so disagreeing anyway is a strong sign of a wrong label or an odd frame. (The held-out
+   reading, model_held_out, is left out: it disagrees with most frames, and the page does not show it.) */
+function disagreementOf(frame) {
+  return frame.team_label && frame.model ? 1 - (frame.model[frame.team_label] || 0) : 0;
+}
+/* The Labeled tab's third control: tick the team labels to label (none ticked: all), with how many of each are
+   left for this labeler. */
+async function teamLabelDropdown() {
+  const index = await labelIndex(), done = labeledHere();
+  const left = key => (index?.team || []).filter(frame => frame.team_label === key && !done.has(frame.frame_id)).length;
+  const present = TEAM_CONDITIONS.filter(key => (index?.team || []).some(frame => frame.team_label === key));
+  const ticked = present.filter(key => page.teamLabels.has(key));
+  const dropdown = element("details", { class: ticked.length ? "filter-dropdown is-active" : "filter-dropdown" });
+  dropdown.open = page.teamLabelsOpen;
+  dropdown.addEventListener("toggle", () => { page.teamLabelsOpen = dropdown.open; });
+  const text = !ticked.length ? "Team's label: all" : ticked.length === 1 ? `Team's label: ${CONDITION_NAMES[ticked[0]]}` : `Team's label: ${ticked.length} picked`;
+  const options = present.map(key => {
+    const input = element("input", { type: "checkbox" });
+    input.checked = page.teamLabels.has(key);
+    input.addEventListener("change", () => {
+      if (input.checked) page.teamLabels.add(key); else page.teamLabels.delete(key);
+      loadSource().catch(showLoadError);
+    });
+    return element("label", { class: "filter-option" }, [input, element("span", { text: CONDITION_NAMES[key] }),
+      element("span", { class: "filter-count", text: `${left(key)} left` })]);
+  });
+  if (ticked.length) {
+    const clear = element("button", { type: "button", class: "link-button", text: "Show all" });
+    clear.addEventListener("click", () => { page.teamLabels.clear(); loadSource().catch(showLoadError); });
+    options.push(element("hr", { class: "filter-rule" }), clear);
+  }
+  dropdown.append(element("summary", { class: "filter-button" }, [element("span", { text })]), element("div", { class: "filter-menu" }, options));
+  return dropdown;
+}
+const TEAM_ORDERS = { useful: "Most useful", disagrees: "Model disagrees most" };
+/* A small nudge, 0 to `scale`, the same for a frame in this browser every visit but different in another browser: frames
+   that score about the same come in a different order for each reviewer, so together they cover more frames. */
+const INTEREST_SHUFFLE = 1.0;       // "Most useful" scores run about 0 to 5
+const DISAGREEMENT_SHUFFLE = 0.2;   // the model's doubt about our label runs 0 to 1
+const pageSeed = crypto.randomUUID();   // until this browser has an id
+function nudge(frameId, scale) {
+  let hash = 2166136261;              // FNV-1a over the browser's id and the frame's
+  for (const character of `${page.browserId || pageSeed}|${frameId}`) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
+  hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b);   // then MurmurHash3's finish, so every bit depends on every character
+  hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
+  hash ^= hash >>> 16;
+  return (hash >>> 0) / 4294967296 * scale;
+}
+/* Past: "All" mixes every picked frame of the last ALL_DAYS_SPAN days into one queue, most useful first. */
+const ALL_DAYS = "all";
+const ALL_DAYS_SPAN = 14;
+function recentDays(days) {
+  const last = days.at(-1);
+  if (!last) return [];
+  const first = new Date(`${last.date}T12:00:00Z`);
+  first.setUTCDate(first.getUTCDate() - (ALL_DAYS_SPAN - 1));
+  const cutoff = first.toISOString().slice(0, 10);
+  return days.filter(day => day.date >= cutoff);
+}
+/* Where a reviewer starts, also spread by browser: one of the last STARTING_DAY_CHOICES storm days (or days, when no
+   storm was reported), so reviewers do not all label the same day. */
+const STARTING_DAY_CHOICES = 3;
+function startingDay(days) {
+  const storms = days.filter(day => day.storm);
+  const choices = (storms.length ? storms : days).slice(-STARTING_DAY_CHOICES);
+  if (!choices.length) return undefined;
+  return choices[Math.floor(nudge("starting-day", 1) * choices.length)].date;
+}
+function byInterest(frames) {
+  return frames.map(frame => ({ frame, score: interest(frame) + nudge(frame.frame_id, INTEREST_SHUFFLE) }))
+    .sort((a, b) => b.score - a.score || a.frame.frame_id.localeCompare(b.frame.frame_id))
+    .map(({ frame }) => frame);
+}
+/* A past frame's airport report (model/label_frames.py), worded as the live frames' weather is. */
+function reportText(report) {
+  if (!report) return null;
+  const parts = [`${report.station_id} airport at ${formatLocalTime(report.observed_at_utc, false)}: ${describeWeather(report.raw_present_weather_codes)}, `
+    + `can see ${formatVisibility(report.visibility_miles, report.is_visibility_at_reporting_maximum)}`];
+  if (report.air_temperature_fahrenheit !== null && report.air_temperature_fahrenheit !== undefined)
+    parts.push(`air ${formatNumber(report.air_temperature_fahrenheit)} °F`);
+  return parts.join(SEPARATOR);
+}
+/* The past-day and team picks, or null when there are none to offer (no label_index.json published). */
+async function labelIndex() {
+  if (!page.indexRequest) page.indexRequest = fetchJson(LABEL_INDEX_URL).catch(() => null);
+  return page.indexRequest;
+}
+const NO_INDEX_MESSAGE = "Not available yet.";
+
+async function renderSourceDetail() {
+  const detail = $("source-detail");
+  if (page.source === "now") {
+    const frames = await nowFrames();
+    const counts = {};
+    for (const frame of frames) if (frame.storm) counts[frame.storm] = (counts[frame.storm] || 0) + 1;
+    const parts = Object.entries(counts).map(([kind, count]) => `${STORM_WORDS[kind]} reported near ${count} camera${count === 1 ? "" : "s"}`);
+    detail.replaceChildren(parts.length
+      ? element("div", { class: "storm-banner", text: `${parts.join(SEPARATOR).replace(/^./, letter => letter.toUpperCase())}: those cameras rank higher.` })
+      : element("div", { class: "storm-banner is-calm", text: "No rain or snow reported near our cameras right now." }));
+  } else if (page.source === "team") {
+    const condition = page.teamCondition && CONDITION_NAMES[page.teamCondition];
+    if (condition) {
+      detail.replaceChildren(element("p", { class: "panel-note", text: `Our team's ${condition.toLowerCase()} frames.` }));
+      return;
+    }
+    const chips = Object.entries(TEAM_ORDERS).map(([key, name]) => {
+      const chip = element("button", { class: "chip", type: "button", "aria-pressed": String(page.teamOrder === key), text: name });
+      chip.addEventListener("click", () => { page.teamOrder = key; loadSource().catch(showLoadError); });
+      return chip;
+    });
+    chips.push(await teamLabelDropdown());
+    detail.replaceChildren(element("div", { class: "chips", role: "group", "aria-label": "Which labeled frames" }, chips),
+      element("p", { class: "panel-note", text: page.teamOrder === "disagrees"
+        ? "Every frame our team labeled, the ones where the model is least sure of our label first."
+        : "Frames our team labeled. Their label shows after yours." }));
+  } else if (!(await labelIndex())) {
+    detail.replaceChildren();
+  } else {
+    const index = await labelIndex();
+    const strip = element("div", { class: "day-strip", role: "group", "aria-label": "Recent days" });
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });   // YYYY-MM-DD, Central
+    const recent = recentDays(index.days), recentCount = recent.reduce((sum, day) => sum + day.frame_count, 0);
+    const all = element("button", { type: "button", class: "is-all", "aria-pressed": String(page.day === ALL_DAYS),
+      title: `Every day of the last ${ALL_DAYS_SPAN} days: ${recentCount.toLocaleString()} frames` },
+      [element("span", { class: "month", text: "All" }), element("span", { class: "day-number", text: `${ALL_DAYS_SPAN}d` })]);
+    all.addEventListener("click", () => chooseDay(ALL_DAYS));
+    strip.append(all);
+    for (const [number, day] of index.days.slice(-35).entries()) {
+      const date = new Date(`${day.date}T12:00:00`);
+      const topLine = number === 0 || date.getDate() === 1   // the month where it starts, else the weekday
+        ? date.toLocaleDateString(undefined, { month: "short" }) : date.toLocaleDateString(undefined, { weekday: "short" });
+      const button = element("button", { type: "button", class: day.storm ? `is-${day.storm}` : null, "aria-pressed": String(day.date === page.day),
+        title: `${day.date === today ? "Today, " : ""}${date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}: ${day.frame_count} frames${day.partial ? " so far" : ""}${day.storm ? `, ${STORM_WORDS[day.storm]} reported` : ""}` },
+        [element("span", { class: number === 0 || date.getDate() === 1 ? "month" : null, text: topLine }), element("span", { class: "day-number", text: String(date.getDate()) })]);
+      button.addEventListener("click", () => chooseDay(day.date));
+      strip.append(button);
+    }
+    const picker = element("input", { type: "date", min: index.days[0]?.date, max: index.days.at(-1)?.date, value: page.day === ALL_DAYS ? "" : page.day || "", "aria-label": "Any date" });
+    picker.addEventListener("change", () => picker.value && chooseDay(picker.value));
+    detail.replaceChildren(element("div", { class: "day-picker" }, [strip,
+      element("label", { class: "panel-note" }, ["Any date: ", picker]),
+      element("div", { class: "day-legend" }, [element("span", { class: "is-rain", text: "rain" }), element("span", { class: "is-snow", text: "snow" }), element("span", { class: "is-ice", text: "freezing rain" })])]));
+  }
+}
+function chooseDay(date) { page.day = date; loadSource(); }
+
+async function loadSource() {
+  page.teamCondition = null;
+  await renderSourceDetail();
+  const done = labeledHere();
+  let frames = [];
+  if (page.source === "now") frames = await nowFrames();
+  else if (!(await labelIndex())) frames = [];
+  else if (page.source === "day") {
+    const index = await labelIndex();
+    if (!page.day) page.day = startingDay(index.days);
+    await renderSourceDetail();
+    const days = page.day === ALL_DAYS ? recentDays(index.days).map(day => day.date) : [page.day];
+    frames = byInterest(days.flatMap(date => index.frames_by_day[date] || []).map(frame => ({ ...frame, source: "day", is_sample: Boolean(index.mock) })));
+  } else if (page.source === "team") {
+    const index = await labelIndex();
+    const team = (index.team || []).filter(frame => TEAM_CONDITIONS.includes(frame.team_label))
+      .filter(frame => !page.teamLabels.size || page.teamLabels.has(frame.team_label))
+      .map(frame => ({ ...frame, source: "team", is_sample: Boolean(index.mock) }));
+    frames = page.teamOrder === "disagrees"
+      ? team.map(frame => ({ frame, score: disagreementOf(frame) + nudge(frame.frame_id, DISAGREEMENT_SHUFFLE) }))
+          .sort((a, b) => b.score - a.score || a.frame.frame_id.localeCompare(b.frame.frame_id)).map(({ frame }) => frame)
+      : byInterest(team);
+  }
+  page.frames = frames.map(frame => ({ source: page.source, ...frame, weather: frame.weather ?? reportText(frame.weather_report) }))
+    .filter(frame => !done.has(frame.frame_id));
+  page.position = 0;
+  page.emptyMessage = frames.length ? null : page.source === "now" ? "No live camera frame is ready right now."
+    : NO_INDEX_MESSAGE;
+  showFrame();
+}
+
+/* ------------------------------------------------------------ one frame */
+function currentFrame() { return page.frames[page.position] || null; }
+
+function showFrame() {
+  const frame = currentFrame();
+  $("undo").disabled = page.position <= 0;
+  $("label-work").hidden = !frame;
+  $("empty-state").hidden = Boolean(frame);
+  setZoom(false);
+  page.tags.clear();
+  page.weatherShown = false;
+  $("note").value = "";
+  if (!frame) {
+    const message = page.emptyMessage
+      || (page.source === "day" ? "Every picked frame for this day is labeled. Pick another day above." : "You've labeled every frame here. Thank you!");
+    $("empty-state").replaceChildren(element("p", { text: message }));
+    return;
+  }
+  $("frame-image").src = frame.image;
+  $("baseline-image").src = frame.baseline || "";
+  $("frame-baseline-flip").src = frame.baseline || "";
+  $("photo-pair").classList.toggle("has-no-baseline", !frame.baseline);
+  $("photo-baseline").hidden = !frame.baseline;
+  renderFrameInfo(frame);
+  renderModelBox(frame);
+  renderTags();
+  const isAnswered = page.answers.has(frame.frame_id);   // answered: Skip becomes Next (Space)
+  $("skip").replaceChildren(isAnswered ? "Next " : "Skip ", element("kbd", { text: isAnswered ? "Space" : "S" }));
+  preload();
+}
+/* A team frame: the deployed model was trained on our team's label, so its reading would give that label away.
+   It shows only after this browser answers, and the frame stays until Next (Space). */
+function isTeamFrameUnanswered(frame) { return Boolean(frame.team_label) && !page.answers.has(frame.frame_id); }
+/* Beside the photo: the condition the model rates most likely, and the others it gives 5% or more. Hidden or shown
+   with its button (or M); this browser remembers the choice. */
+function isModelShown() { try { return localStorage.getItem("labelPage.showModel") !== "false"; } catch { return true; } }
+function toggleModelBox() {
+  remembered.set("labelPage.showModel", String(!isModelShown()));
+  const frame = currentFrame();
+  if (frame) renderModelBox(frame);
+}
+function renderModelBox(frame) {
+  const box = $("model-box"), shown = isModelShown(), reading = topReading(frame.model);
+  if (isTeamFrameUnanswered(frame)) {
+    box.classList.add("is-hidden");
+    box.replaceChildren(element("p", { class: "model-none", text: "The model's reading shows after you answer." }));
+    return;
+  }
+  const toggle = element("button", { type: "button", class: "model-toggle", "aria-expanded": String(shown),
+    text: shown ? "Hide" : "Show the model's reading" }, element("kbd", { text: "M" }));
+  toggle.addEventListener("click", toggleModelBox);
+  box.classList.toggle("is-hidden", !shown);
+  if (!shown) { box.replaceChildren(toggle); return; }
+  const header = element("div", { class: "model-header" }, [element("span", { class: "eyebrow", text: "The model reads" }), toggle]);
+  if (!reading) {
+    box.replaceChildren(header, element("p", { class: "model-none", text: "No reading for this frame yet." }));
+    return;
+  }
+  const rows = Object.entries(frame.model).sort((a, b) => b[1] - a[1]).filter(([, probability]) => probability >= 0.05).slice(0, 4);
+  box.replaceChildren(header,
+    element("div", { class: "model-top" }, [element("span", { class: "model-class", text: CONDITION_NAMES[reading.key] || reading.key }),
+      element("span", { class: "model-confidence", text: `${Math.round(reading.probability * 100)}%` })]),
+    element("div", { class: "model-bars" }, rows.map(([key, probability]) => element("div", { class: "model-bar" }, [
+      element("span", { text: CONDITION_NAMES[key] || key }),
+      element("div", { class: "model-bar-track" }, element("div", { class: "model-bar-fill", style: `width:${(probability * 100).toFixed(1)}%` })),
+      element("span", { text: `${Math.round(probability * 100)}%` })]))));
+}
+function renderFrameInfo(frame) {
+  const parts = [element("span", { class: "camera-name", text: frame.camera_name }),
+    element("span", { class: "mono", text: formatLocalTime(frame.captured_at_utc) })];
+  if (frame.reason) parts.push(element("span", { class: "reason", text: frame.reason }));
+  parts.push(element("span", { text: `${page.position + 1} of ${page.frames.length}` }));
+  const answer = page.answers.get(frame.frame_id);
+  if (answer) parts.push(element("span", { class: "earlier-answer", text: `You said ${CONDITION_NAMES[answer.condition]}: choose again to change it` }));
+  if (frame.weather) {
+    const button = element("button", { type: "button", class: "link-button", text: "Show weather" });
+    button.addEventListener("click", () => {
+      page.weatherShown = true;
+      button.replaceWith(element("span", { class: "weather", text: frame.weather }));
+    });
+    parts.push(button);
+  }
+  $("frame-info").replaceChildren(...parts);
+}
+function renderTags() {
+  $("tag-row").replaceChildren(element("p", { class: "tag-intro", text: "Optional details: pick any that fit before the condition." }),
+    ...QUICK_TAGS.map(([group, tags]) => element("div", { class: "tag-group", role: "group", "aria-label": group }, [
+      element("span", { class: "tag-label", text: group }),
+      ...tags.map(([tag, meaning]) => {
+        const chip = element("button", { type: "button", class: "chip", "aria-pressed": "false", title: meaning, text: tag });
+        chip.addEventListener("click", () => {
+          if (page.tags.has(tag)) page.tags.delete(tag); else if (page.tags.size < MAXIMUM_TAGS) page.tags.add(tag);
+          chip.setAttribute("aria-pressed", String(page.tags.has(tag)));
+        });
+        return chip;
+      })])));
+}
+function preload() {
+  for (const frame of page.frames.slice(page.position + 1, page.position + 1 + PRELOAD_AHEAD)) {
+    new Image().src = frame.image;
+    if (frame.baseline) new Image().src = frame.baseline;
+  }
+}
+
+/* ------------------------------------------------------------ labeling */
+async function chooseCondition(conditionKey) {
+  const frame = currentFrame();
+  if (!frame || !page.labeler) { if (!page.labeler) askWhoIsLabeling(); return; }
+  if (page.isSaving) return;
+  const isTest = IS_LOCAL_COPY || Boolean(frame.is_sample);
+  const earlier = page.answers.get(frame.frame_id);   // labeled before Go back: the new answer replaces it
+  page.isSaving = true;
+  let labelId;
+  try {
+    if (earlier) {
+      await labelStore.undo(earlier.labelId, earlier.isTest, frame.frame_id);
+      page.answers.delete(frame.frame_id);
+    }
+    labelId = await labelStore.submit({
+      frame_id: frame.frame_id, camera_view_id: frame.camera_view_id, captured_at_utc: frame.captured_at_utc, source: frame.source,
+      condition: conditionKey, tags: [...page.tags], note: $("note").value.trim() || null, weather_viewed: page.weatherShown,
+      labeler_name: page.labeler.name, labeler_organization: page.labeler.organization, browser_id: page.browserId,
+      labeled_at_utc: new Date().toISOString(),
+    }, isTest);
+  } catch (error) {
+    showSaveError(error.message);
+    return;
+  } finally { page.isSaving = false; }
+  showSaveError(null);
+  showTeamFrames();   // its "You labeled this" marks
+  page.answers.set(frame.frame_id, { labelId, isTest, condition: conditionKey });
+  const staysForNext = Boolean(frame.team_label);
+  showReveal(frame, conditionKey, staysForNext);
+  if (!staysForNext) page.position += 1;
+  showFrame();
+}
+function topReading(probabilities) {
+  if (!probabilities) return null;
+  const [key, probability] = Object.entries(probabilities).sort((a, b) => b[1] - a[1])[0];
+  return { key, probability };
+}
+function showReveal(frame, conditionKey, isThisFrame = false) {
+  const parts = [element("span", {}, [isThisFrame ? "You said " : "Last frame: you said ", element("strong", { text: CONDITION_NAMES[conditionKey] })])];
+  const compare = (who, key, extra = "") => {
+    const isLabel = conditionKey !== "cannot_tell" && conditionKey !== "bad_photo";
+    const verdict = isLabel ? (key === conditionKey ? "is-match" : "is-different") : null;
+    return element("span", {}, [`${who} `, element("span", { class: verdict, text: CONDITION_NAMES[key] || key }), extra]);
+  };
+  if (frame.team_label) parts.push(compare("Our team said", frame.team_label));
+  const reading = topReading(frame.model);
+  if (reading) parts.push(compare("The model read", reading.key, ` (${Math.round(reading.probability * 100)}%)`));
+  if (isThisFrame) {
+    const next = element("button", { type: "button", class: "button" }, ["Next ", element("kbd", { text: "Space" })]);
+    next.addEventListener("click", skip);
+    parts.push(next);
+  } else {
+    const undo = element("button", { type: "button", class: "button", text: "Go back" });
+    undo.addEventListener("click", goBack);
+    parts.push(undo);
+  }
+  $("reveal").replaceChildren(...parts);
+  $("reveal").hidden = false;
+}
+/* Go back: the previous frame, labeled or skipped. A label given to it here shows, and a new answer replaces it. */
+function goBack() {
+  if (page.position <= 0 || page.isSaving) return;
+  page.position -= 1;
+  $("reveal").hidden = true;
+  showFrame();
+}
+function skip() {
+  const frame = currentFrame();
+  if (!frame) return;
+  if (frame.team_label && page.answers.has(frame.frame_id)) $("reveal").hidden = true;   // seen while it stayed
+  page.position += 1;
+  showFrame();
+}
+
+/* ------------------------------------------------------------ zoom and the dry-day flip */
+function setZoom(isZoomed, originX = 50, originY = 50) {
+  $("photo-pair").classList.toggle("is-zoomed", isZoomed);
+  for (const image of document.querySelectorAll(".photo img")) image.style.transformOrigin = `${originX}% ${originY}%`;
+}
+function pointerOrigin(event) {
+  const box = $("photo-frame").getBoundingClientRect();
+  return [Math.min(100, Math.max(0, (event.clientX - box.left) / box.width * 100)), Math.min(100, Math.max(0, (event.clientY - box.top) / box.height * 100))];
+}
+function showFlip(isShown) { if (currentFrame()?.baseline) $("frame-baseline-flip").hidden = !isShown; }
+function setUpPhoto() {
+  const photo = $("photo-frame");
+  let holdTimer = null, held = false;
+  photo.addEventListener("contextmenu", event => event.preventDefault());
+  photo.addEventListener("pointerdown", event => {
+    held = false;
+    holdTimer = setTimeout(() => { held = true; showFlip(true); }, HOLD_MILLISECONDS);
+    if ($("photo-pair").classList.contains("is-zoomed")) photo.setPointerCapture(event.pointerId);
+  });
+  const release = () => { clearTimeout(holdTimer); if (held) showFlip(false); };
+  photo.addEventListener("pointerup", event => {
+    release();
+    if (held) return;
+    const isZoomed = $("photo-pair").classList.contains("is-zoomed");
+    setZoom(!isZoomed, ...pointerOrigin(event));
+  });
+  photo.addEventListener("pointercancel", release);
+  photo.addEventListener("pointerleave", () => { if (held) release(); });
+  photo.addEventListener("pointermove", event => {
+    if ($("photo-pair").classList.contains("is-zoomed")) setZoom(true, ...pointerOrigin(event));
+  });
+}
+
+/* ------------------------------------------------------------ buttons and keys */
+function setUpControls() {
+  $("condition-buttons").replaceChildren(...CONDITIONS.map((condition, number) => {
+    const button = element("button", { type: "button", class: condition.isUnsure ? "is-unsure" : null },
+      [condition.name, element("kbd", { text: String(number + 1) })]);
+    button.addEventListener("click", () => chooseCondition(condition.key));
+    return button;
+  }));
+  $("bad-photo").addEventListener("click", () => chooseCondition("bad_photo"));
+  $("skip").addEventListener("click", skip);
+  $("undo").addEventListener("click", goBack);
+  for (const tab of document.querySelectorAll(".source-tabs [data-source]")) {
+    tab.addEventListener("click", () => {
+      page.source = tab.dataset.source;
+      document.querySelectorAll(".source-tabs [data-source]").forEach(other => other.setAttribute("aria-selected", String(other === tab)));
+      $("reveal").hidden = true;
+      loadSource().catch(showLoadError);
+    });
+  }
+  document.addEventListener("click", event => {   // a click outside the team-label dropdown closes it
+    if (event.target.closest?.(".filter-dropdown")) return;
+    page.teamLabelsOpen = false;
+    document.querySelectorAll("#source-detail .filter-dropdown[open]").forEach(dropdown => { dropdown.open = false; });
+  });
+  document.addEventListener("keydown", event => {
+    if (event.target.closest?.("input, select, textarea, dialog") || event.metaKey || event.ctrlKey || event.altKey) return;
+    const number = Number(event.key);
+    if (number >= 1 && number <= CONDITIONS.length) chooseCondition(CONDITIONS[number - 1].key);
+    else if (event.key === "b" || event.key === "B") chooseCondition("bad_photo");
+    else if (event.key === "s" || event.key === "S") skip();
+    else if (event.key === " " && currentFrame() && page.answers.has(currentFrame().frame_id)) skip();   // Next
+    else if (event.key === "m" || event.key === "M") toggleModelBox();
+    else if (event.key === "ArrowLeft" || event.key === "u" || event.key === "U") goBack();   // Go back
+    else if (event.key === "Escape") setZoom(false);
+    else return;
+    event.preventDefault();
+  });
+}
+/* ------------------------------------------------------------ frames our team labeled */
+/* The team's frames (label_index.json "team", model/label_frames.py), shown by the team's label. Selecting one opens
+   it in the labeler, followed by the rest of that condition; the team's label is shown again after the answer. */
+const TEAM_CONDITIONS = ["dry", "wet", "snow", "compacted_snow", "slush", "ice", "drifted_snow"];
+const TEAM_TILES_SHOWN = 12;
+async function loadTeamFrames() {
+  const index = await labelIndex();
+  const frames = (index && index.team || []).filter(frame => TEAM_CONDITIONS.includes(frame.team_label));
+  if (!frames.length) return;
+  page.team = byInterest(frames.map(frame => ({ ...frame, source: "team", is_sample: Boolean(index.mock) })));
+  const present = TEAM_CONDITIONS.filter(key => page.team.some(frame => frame.team_label === key));
+  const start = present[Math.floor(nudge("starting-condition", 1) * present.length)];   // spread by browser too
+  page.teamView = { condition: start, present, shownCount: TEAM_TILES_SHOWN };
+  showTeamFrames();
+  $("team-frames").hidden = false;
+}
+function placeOf(frame) { return frame.camera_view_id.startsWith("IDOT-") ? "Iowa I-80" : "Nebraska I-80"; }
+function showTeamFrames() {
+  if (!page.teamView) return;
+  const { condition, present, shownCount } = page.teamView, done = labeledHere();
+  const frames = page.team.filter(frame => frame.team_label === condition);
+  $("team-filters").replaceChildren(...present.map(key => {
+    const count = page.team.filter(frame => frame.team_label === key).length;
+    const chip = element("button", { class: "chip", type: "button", "aria-pressed": String(key === condition), text: `${CONDITION_NAMES[key]} (${count})` });
+    chip.addEventListener("click", () => { page.teamView = { condition: key, present, shownCount: TEAM_TILES_SHOWN }; showTeamFrames(); });
+    return chip;
+  }));
+  $("team-tiles").replaceChildren(...frames.slice(0, shownCount).map((frame, number) => {
+    const date = new Date(frame.captured_at_utc).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    const tile = element("button", { type: "button", class: "tile team-tile", "aria-label": `Label this ${CONDITION_NAMES[condition].toLowerCase()} frame, ${placeOf(frame)}, ${date}` }, [
+      element("img", { class: "tile-image", src: frame.image, alt: "", loading: "lazy" }),
+      element("span", { class: "tile-body" }, [
+        element("span", { class: "tile-meta", text: `${placeOf(frame)}${SEPARATOR}${date}` }),
+        done.has(frame.frame_id) ? element("span", { class: "tile-done", text: "You labeled this" }) : null])]);
+    tile.addEventListener("click", () => labelTeamFrames(frames, number));
+    return tile;
+  }));
+  const more = $("team-more");
+  more.hidden = frames.length <= shownCount;
+  more.textContent = `Show more ${CONDITION_NAMES[condition].toLowerCase()}`;
+  more.onclick = () => { page.teamView.shownCount += TEAM_TILES_SHOWN * 2; showTeamFrames(); };
+}
+/* The chosen frame first, then the condition's other frames this browser has not labeled yet. */
+function labelTeamFrames(frames, start) {
+  const done = labeledHere();
+  page.source = "team";
+  page.teamCondition = frames[start]?.team_label || null;
+  document.querySelectorAll(".source-tabs [data-source]").forEach(tab => tab.setAttribute("aria-selected", String(tab.dataset.source === "team")));
+  $("reveal").hidden = true;
+  page.frames = [...frames.slice(start), ...frames.slice(0, start)]
+    .filter((frame, number) => number === 0 || !done.has(frame.frame_id))
+    .map(frame => ({ ...frame, weather: frame.weather ?? reportText(frame.weather_report) }));
+  page.position = 0;
+  page.emptyMessage = "You have labeled every frame in this group. Choose another frame below.";
+  renderSourceDetail();
+  showFrame();
+  $("source-detail").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function showLoadError(error) {
+  $("label-work").hidden = true;
+  $("empty-state").hidden = false;
+  $("empty-state").replaceChildren(element("p", { text: `Frames could not be loaded (${error.message}). Try reloading the page.` }));
+}
+
+/* Say when labels made here won't count: a local copy of the site, or sample past frames. */
+async function showTestBanner() {
+  const index = await labelIndex();
+  const notes = [];
+  if (IS_LOCAL_COPY) notes.push("Local copy: labels are saved marked as tests");
+  if (index && index.mock) notes.push("past and team frames are sample data");
+  if (!notes.length) return;
+  $("mock-banner").textContent = `${notes.join("; ").replace(/^./, letter => letter.toUpperCase())}.`;
+  $("mock-banner").hidden = false;
+}
+
+remembered.restore().catch(() => { /* localStorage alone */ }).finally(() => {
+  setUpLabeler();
+  setUpControls();
+  setUpPhoto();
+  showTestBanner();
+  fetchLabeledElsewhere().finally(() => { loadSource().catch(showLoadError); showTeamFrames(); });   // tiles' "You labeled this"
+  loadTeamFrames().catch(() => { /* the team's frames are optional */ });
+});
+</script>
